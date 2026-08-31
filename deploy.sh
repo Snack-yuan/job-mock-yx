@@ -8,10 +8,10 @@
 set -e
 
 # ========== 配置 ==========
-SSH_KEY="d:\Others\job-mock-yx\id_rsa"
+SSH_KEY="/d/Others/job-mock-yx/id_rsa/jobmock.pem"
 SERVER="root@1.12.219.191"
-FRONTEND_DIR="d:\Others\job-mock-yx"
-BACKEND_DIR="d:\Others\job-mock-yx-code"
+FRONTEND_DIR="/d/Others/job-mock-yx"
+BACKEND_DIR="/d/Others/job-mock-yx-code"
 REMOTE_DIR="/opt/jrcompany"
 REMOTE_FRONTEND_DIR="/opt/jrcompany/frontend"
 REMOTE_JAR="jr-community-api-1.0.0.jar"
@@ -41,7 +41,8 @@ echo ""
 # ========== 2. 构建后端 ==========
 echo -e "${YELLOW}[2/4] 构建后端...${NC}"
 cd "$BACKEND_DIR"
-mvn clean package -DskipTests
+# 使用项目自带的 Maven Wrapper (Windows cmd)，不需要全局 Maven
+./mvnw.cmd clean package -DskipTests
 if [ $? -ne 0 ]; then
     echo -e "${RED}后端构建失败！${NC}"
     exit 1
@@ -54,8 +55,11 @@ echo -e "${YELLOW}[3/4] 上传文件到服务器...${NC}"
 
 # 上传前端
 echo "上传前端文件..."
-rsync -avz --delete -e "ssh -i $SSH_KEY -o StrictHostKeyChecking=no" \
-    "$FRONTEND_DIR/dist/" \
+# 先清理远端旧文件，再上传新文件
+ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "$SERVER" \
+    "rm -rf $REMOTE_FRONTEND_DIR/*"
+scp -i "$SSH_KEY" -o StrictHostKeyChecking=no -r \
+    "$FRONTEND_DIR/dist/"* \
     "$SERVER:$REMOTE_FRONTEND_DIR/"
 echo -e "${GREEN}前端上传完成 ✓${NC}"
 

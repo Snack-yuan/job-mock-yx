@@ -10,7 +10,7 @@
 #   bash server-manage.sh help     查看帮助
 # ==========================================
 
-SSH_KEY="d:\Others\job-mock-yx\id_rsa"
+SSH_KEY="/d/Others/job-mock-yx/id_rsa/jobmock.pem"
 SERVER="root@1.12.219.191"
 
 GREEN='\033[0;32m'
