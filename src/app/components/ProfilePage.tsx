@@ -276,7 +276,7 @@ export function ProfilePage({ onPostClick, onLogout }: ProfilePageProps) {
               }`}>
               <span
                 className={`absolute top-1/2 -translate-y-1/2 w-5 h-5 bg-white rounded-full shadow-md transition-transform ${
-                  isAnonymousGlobal ? "translate-x-[32px]" : "translate-x-[4px]"
+                  isAnonymousGlobal ? "translate-x-1" : "translate-x-[-24px]"
                 }`}
               />
             </button>
