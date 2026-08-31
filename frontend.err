@@ -1,0 +1,90 @@
+[2m14:35:41[22m [31m[1m[vite][22m[39m [31mInternal server error: Duplicate declaration "sanitizeText"
+[0m [90m 57 |[31m
+ [90m 58 |[31m [90m/** 过滤乱码字符：替换字符 U+FFFD 或连续?? */[31m
+[31m[1m>[22m[31m[90m 59 |[31m [36mfunction[31m sanitizeText(text[33m:[31m string)[33m:[31m string {
+ [90m    |[31m          [31m[1m^[22m[31m[31m[1m^[22m[31m[31m[1m^[22m[31m[31m[1m^[22m[31m[31m[1m^[22m[31m[31m[1m^[22m[31m[31m[1m^[22m[31m[31m[1m^[22m[31m[31m[1m^[22m[31m[31m[1m^[22m[31m[31m[1m^[22m[31m[31m[1m^[22m[31m
+ [90m 60 |[31m   [36mreturn[31m text[33m.[31mreplace([35m/\uFFFD/g[31m[33m,[31m [32m''[31m)[33m.[31mreplace([35m/\?{2,}/g[31m[33m,[31m [32m''[31m)[33m.[31mtrim()[33m;[31m
+ [90m 61 |[31m }
+ [90m 62 |[31m[0m[39m
+  Plugin: [35mvite:react-babel[39m
+  File: [36mD:/Others/job-mock-yx/src/app/context/AppContext.tsx[39m
+      at File.buildCodeFrameError (D:\Others\job-mock-yx\node_modules\@babel\core\lib\transformation\file\file.js:193:12)
+      at Scope.checkBlockScopedCollisions (D:\Others\job-mock-yx\node_modules\@babel\traverse\lib\scope\index.js:443:27)
+      at Scope.registerBinding (D:\Others\job-mock-yx\node_modules\@babel\traverse\lib\scope\index.js:544:16)
+      at Scope.registerDeclaration (D:\Others\job-mock-yx\node_modules\@babel\traverse\lib\scope\index.js:487:12)
+      at Object.BlockScoped (D:\Others\job-mock-yx\node_modules\@babel\traverse\lib\scope\index.js:282:12)
+      at Object.newFn (D:\Others\job-mock-yx\node_modules\@babel\traverse\lib\visitors.js:205:17)
+      at NodePath._call (D:\Others\job-mock-yx\node_modules\@babel\traverse\lib\path\context.js:49:20)
+      at NodePath.call (D:\Others\job-mock-yx\node_modules\@babel\traverse\lib\path\context.js:39:18)
+      at NodePath.visit (D:\Others\job-mock-yx\node_modules\@babel\traverse\lib\path\context.js:88:31)
+      at TraversalContext.visitQueue (D:\Others\job-mock-yx\node_modules\@babel\traverse\lib\context.js:91:16)
+      at TraversalContext.visitMultiple (D:\Others\job-mock-yx\node_modules\@babel\traverse\lib\context.js:62:17)
+      at TraversalContext.visit (D:\Others\job-mock-yx\node_modules\@babel\traverse\lib\context.js:113:19)
+      at traverseNode (D:\Others\job-mock-yx\node_modules\@babel\traverse\lib\traverse-node.js:131:17)
+      at traverse (D:\Others\job-mock-yx\node_modules\@babel\traverse\lib\index.js:53:34)
+      at NodePath.traverse (D:\Others\job-mock-yx\node_modules\@babel\traverse\lib\path\index.js:120:24)
+      at Scope.crawl (D:\Others\job-mock-yx\node_modules\@babel\traverse\lib\scope\index.js:715:12)
+      at Scope.init (D:\Others\job-mock-yx\node_modules\@babel\traverse\lib\scope\index.js:679:12)
+      at NodePath.setScope (D:\Others\job-mock-yx\node_modules\@babel\traverse\lib\path\context.js:126:53)
+      at NodePath.setContext (D:\Others\job-mock-yx\node_modules\@babel\traverse\lib\path\context.js:138:12)
+      at new File (D:\Others\job-mock-yx\node_modules\@babel\core\lib\transformation\file\file.js:80:8)
+      at normalizeFile (D:\Others\job-mock-yx\node_modules\@babel\core\lib\transformation\normalize-file.js:98:10)
+      at normalizeFile.next (<anonymous>)
+      at run (D:\Others\job-mock-yx\node_modules\@babel\core\lib\transformation\index.js:22:50)
+      at run.next (<anonymous>)
+      at transform (D:\Others\job-mock-yx\node_modules\@babel\core\lib\transform.js:22:33)
+      at transform.next (<anonymous>)
+      at step (D:\Others\job-mock-yx\node_modules\gensync\index.js:261:32)
+      at D:\Others\job-mock-yx\node_modules\gensync\index.js:273:13
+      at async.call.result.err.err (D:\Others\job-mock-yx\node_modules\gensync\index.js:223:11)
+      at D:\Others\job-mock-yx\node_modules\gensync\index.js:189:28
+      at D:\Others\job-mock-yx\node_modules\@babel\core\lib\gensync-utils\async.js:67:7
+      at D:\Others\job-mock-yx\node_modules\gensync\index.js:113:33
+      at step (D:\Others\job-mock-yx\node_modules\gensync\index.js:287:14)
+      at D:\Others\job-mock-yx\node_modules\gensync\index.js:273:13
+      at async.call.result.err.err (D:\Others\job-mock-yx\node_modules\gensync\index.js:223:11)
+[2m14:35:48[22m [31m[1m[vite][22m[39m [31mInternal server error: Duplicate declaration "sanitizeText"
+[0m [90m 57 |[31m
+ [90m 58 |[31m [90m/** 过滤乱码字符：替换字符 U+FFFD 或连续?? */[31m
+[31m[1m>[22m[31m[90m 59 |[31m [36mfunction[31m sanitizeText(text[33m:[31m string)[33m:[31m string {
+ [90m    |[31m          [31m[1m^[22m[31m[31m[1m^[22m[31m[31m[1m^[22m[31m[31m[1m^[22m[31m[31m[1m^[22m[31m[31m[1m^[22m[31m[31m[1m^[22m[31m[31m[1m^[22m[31m[31m[1m^[22m[31m[31m[1m^[22m[31m[31m[1m^[22m[31m[31m[1m^[22m[31m
+ [90m 60 |[31m   [36mreturn[31m text[33m.[31mreplace([35m/\uFFFD/g[31m[33m,[31m [32m''[31m)[33m.[31mreplace([35m/\?{2,}/g[31m[33m,[31m [32m''[31m)[33m.[31mtrim()[33m;[31m
+ [90m 61 |[31m }
+ [90m 62 |[31m[0m[39m
+  Plugin: [35mvite:react-babel[39m
+  File: [36mD:/Others/job-mock-yx/src/app/context/AppContext.tsx[39m
+      at File.buildCodeFrameError (D:\Others\job-mock-yx\node_modules\@babel\core\lib\transformation\file\file.js:193:12)
+      at Scope.checkBlockScopedCollisions (D:\Others\job-mock-yx\node_modules\@babel\traverse\lib\scope\index.js:443:27)
+      at Scope.registerBinding (D:\Others\job-mock-yx\node_modules\@babel\traverse\lib\scope\index.js:544:16)
+      at Scope.registerDeclaration (D:\Others\job-mock-yx\node_modules\@babel\traverse\lib\scope\index.js:487:12)
+      at Object.BlockScoped (D:\Others\job-mock-yx\node_modules\@babel\traverse\lib\scope\index.js:282:12)
+      at Object.newFn (D:\Others\job-mock-yx\node_modules\@babel\traverse\lib\visitors.js:205:17)
+      at NodePath._call (D:\Others\job-mock-yx\node_modules\@babel\traverse\lib\path\context.js:49:20)
+      at NodePath.call (D:\Others\job-mock-yx\node_modules\@babel\traverse\lib\path\context.js:39:18)
+      at NodePath.visit (D:\Others\job-mock-yx\node_modules\@babel\traverse\lib\path\context.js:88:31)
+      at TraversalContext.visitQueue (D:\Others\job-mock-yx\node_modules\@babel\traverse\lib\context.js:91:16)
+      at TraversalContext.visitMultiple (D:\Others\job-mock-yx\node_modules\@babel\traverse\lib\context.js:62:17)
+      at TraversalContext.visit (D:\Others\job-mock-yx\node_modules\@babel\traverse\lib\context.js:113:19)
+      at traverseNode (D:\Others\job-mock-yx\node_modules\@babel\traverse\lib\traverse-node.js:131:17)
+      at traverse (D:\Others\job-mock-yx\node_modules\@babel\traverse\lib\index.js:53:34)
+      at NodePath.traverse (D:\Others\job-mock-yx\node_modules\@babel\traverse\lib\path\index.js:120:24)
+      at Scope.crawl (D:\Others\job-mock-yx\node_modules\@babel\traverse\lib\scope\index.js:715:12)
+      at Scope.init (D:\Others\job-mock-yx\node_modules\@babel\traverse\lib\scope\index.js:679:12)
+      at NodePath.setScope (D:\Others\job-mock-yx\node_modules\@babel\traverse\lib\path\context.js:126:53)
+      at NodePath.setContext (D:\Others\job-mock-yx\node_modules\@babel\traverse\lib\path\context.js:138:12)
+      at new File (D:\Others\job-mock-yx\node_modules\@babel\core\lib\transformation\file\file.js:80:8)
+      at normalizeFile (D:\Others\job-mock-yx\node_modules\@babel\core\lib\transformation\normalize-file.js:98:10)
+      at normalizeFile.next (<anonymous>)
+      at run (D:\Others\job-mock-yx\node_modules\@babel\core\lib\transformation\index.js:22:50)
+      at run.next (<anonymous>)
+      at transform (D:\Others\job-mock-yx\node_modules\@babel\core\lib\transform.js:22:33)
+      at transform.next (<anonymous>)
+      at step (D:\Others\job-mock-yx\node_modules\gensync\index.js:261:32)
+      at D:\Others\job-mock-yx\node_modules\gensync\index.js:273:13
+      at async.call.result.err.err (D:\Others\job-mock-yx\node_modules\gensync\index.js:223:11)
+      at D:\Others\job-mock-yx\node_modules\gensync\index.js:189:28
+      at D:\Others\job-mock-yx\node_modules\@babel\core\lib\gensync-utils\async.js:67:7
+      at D:\Others\job-mock-yx\node_modules\gensync\index.js:113:33
+      at step (D:\Others\job-mock-yx\node_modules\gensync\index.js:287:14)
+      at D:\Others\job-mock-yx\node_modules\gensync\index.js:273:13
+      at async.call.result.err.err (D:\Others\job-mock-yx\node_modules\gensync\index.js:223:11)
