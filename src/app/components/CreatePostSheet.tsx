@@ -11,12 +11,12 @@ interface CreatePostSheetProps {
 }
 
 export function CreatePostSheet({ isOpen, defaultType, onClose }: CreatePostSheetProps) {
-  const { addPost } = useApp();
+  const { addPost, anonymousPreference } = useApp();
   const [postType, setPostType] = useState<PostType>("rant");
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [company, setCompany] = useState("");
-  const [isAnonymous, setIsAnonymous] = useState(true);
+  const [isAnonymous, setIsAnonymous] = useState(anonymousPreference);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [submitError, setSubmitError] = useState("");
 
@@ -41,7 +41,7 @@ export function CreatePostSheet({ isOpen, defaultType, onClose }: CreatePostShee
     setCompany("");
     setSelectedTags([]);
     setSubmitError("");
-    setIsAnonymous(true);
+    setIsAnonymous(anonymousPreference);
   };
 
   const handleSubmit = async () => {

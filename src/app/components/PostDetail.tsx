@@ -3,6 +3,7 @@ import { ArrowLeft, ThumbsUp, MessageCircle, Share2, Flag, X } from 'lucide-reac
 import { quickReplies } from '../data/mockData';
 import { useApp } from '../context/AppContext';
 import { getStoredUser } from '../services/api';
+import { useInfiniteScroll, InfiniteScrollLoader } from '../hooks/useInfiniteScroll';
 import { REPORT_REASONS } from '../types';
 import type { Post, ReportReason } from '../types';
 
@@ -23,20 +24,32 @@ export function PostDetail({ post, onBack }: PostDetailProps) {
     likedCommentIds,
     addReport,
     loadCommentsForPost,
+    loadMoreCommentsForPost,
+    commentsLoading,
+    commentsHasMore,
   } = useApp();
 
-  // 加载评论
+  const postComments = getCommentsForPost(post.id);
+  const liked = likedPostIds.has(post.id);
+
+  // 加载评论第一页
   useEffect(() => {
-    loadCommentsForPost(post.id);
+    if (postComments.length === 0) {
+      loadCommentsForPost(post.id);
+    }
   }, [post.id, loadCommentsForPost]);
+
+  const { containerRef, sentinelRef } = useInfiniteScroll({
+    hasMore: commentsHasMore[post.id] ?? false,
+    loading: commentsLoading[post.id] ?? false,
+    onLoadMore: () => loadMoreCommentsForPost(post.id),
+  });
 
   const [comment, setComment] = useState('');
   const [submitError, setSubmitError] = useState('');
   const [showReportDialog, setShowReportDialog] = useState(false);
   const [reportReason, setReportReason] = useState<ReportReason>('spam');
   const [reportDetail, setReportDetail] = useState('');
-  const postComments = getCommentsForPost(post.id);
-  const liked = likedPostIds.has(post.id);
 
   const handleQuickReply = (reply: string) => {
     setComment(reply);
@@ -87,6 +100,8 @@ export function PostDetail({ post, onBack }: PostDetailProps) {
         return '【避坑】';
       case 'question':
         return '【提问】';
+      default:
+        return '';
     }
   };
 
@@ -98,6 +113,8 @@ export function PostDetail({ post, onBack }: PostDetailProps) {
         return 'bg-gradient-to-r from-amber-500 to-orange-500 text-white';
       case 'question':
         return 'bg-gradient-to-r from-blue-500 to-cyan-500 text-white';
+      default:
+        return '';
     }
   };
 
@@ -116,7 +133,7 @@ export function PostDetail({ post, onBack }: PostDetailProps) {
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto pb-4">
+      <div ref={containerRef} className="flex-1 overflow-y-auto pb-4">
         <div className="bg-white p-5 border-b-8 border-gray-100">
           <div className="flex items-center gap-2 mb-3">
             <span className={`text-xs px-3 py-1.5 rounded-full shadow-sm ${getTypeBadgeColor(post.type)}`}>
@@ -184,19 +201,19 @@ export function PostDetail({ post, onBack }: PostDetailProps) {
         </div>
 
         <div className="bg-white p-4 border-b border-gray-100">
-          <p className="text-sm text-gray-600 mb-3">快速回复</p>
-          <div className="flex flex-wrap gap-2">
-            {quickReplies.map((reply) => (
-              <button
-                key={reply}
-                onClick={() => handleQuickReply(reply)}
-                className="px-4 py-2 bg-gradient-to-r from-blue-50 to-purple-50 hover:from-blue-100 hover:to-purple-100 active:scale-95 rounded-full text-sm text-gray-700 border border-blue-100 transition-all"
-              >
-                {reply}
-              </button>
-            ))}
+            <p className="text-sm text-gray-600 mb-3">快速回复</p>
+            <div className="flex flex-wrap gap-2">
+              {quickReplies.map((reply) => (
+                <button
+                  key={reply}
+                  onClick={() => handleQuickReply(reply)}
+                  className="px-4 py-2 bg-gradient-to-r from-blue-50 to-purple-50 hover:from-blue-100 hover:to-purple-100 active:scale-95 rounded-full text-sm text-gray-700 border border-blue-100 transition-all"
+                >
+                  {reply}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
 
         <div className="bg-white">
           <div className="px-5 py-4 border-b border-gray-100">
@@ -208,46 +225,55 @@ export function PostDetail({ post, onBack }: PostDetailProps) {
             </h3>
           </div>
 
-          {postComments.length === 0 ? (
+          {postComments.length === 0 && !(commentsLoading[post.id] ?? false) ? (
             <div className="flex flex-col items-center justify-center py-16">
               <div className="text-5xl mb-3">💬</div>
               <p className="text-gray-600 text-sm mb-1">还没有回答</p>
               <p className="text-gray-500 text-xs">但已经有人在路上了</p>
             </div>
           ) : (
-            postComments.map((item) => {
-              const commentLiked = likedCommentIds.has(item.id);
-              return (
-                <div
-                  key={item.id}
-                  className="px-5 py-4 border-b border-gray-50 hover:bg-gray-50/50 transition-colors"
-                >
-                  <div className="flex items-start gap-3">
-                    <div className="w-10 h-10 bg-gradient-to-br from-blue-400 to-purple-400 rounded-full flex items-center justify-center text-white flex-shrink-0">
-                      👤
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 mb-1.5">
-                        <span className="text-sm text-gray-900">{item.author}{currentUser && item.author === currentUser.nickname ? ' ·我' : ''}</span>
-                        <span className="text-xs text-gray-400">{item.timestamp}</span>
+            <>
+              {postComments.map((item) => {
+                const commentLiked = likedCommentIds.has(item.id);
+                return (
+                  <div
+                    key={item.id}
+                    className="px-5 py-4 border-b border-gray-50 hover:bg-gray-50/50 transition-colors"
+                  >
+                    <div className="flex items-start gap-3">
+                      <div className="w-10 h-10 bg-gradient-to-br from-blue-400 to-purple-400 rounded-full flex items-center justify-center text-white flex-shrink-0">
+                        👤
                       </div>
-                      <p className="text-sm text-gray-700 mb-3 leading-relaxed">{item.content}</p>
-                      <button
-                        onClick={() => toggleCommentLike(item.id)}
-                        className={`flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg transition-all ${
-                          commentLiked
-                            ? 'text-red-600 bg-red-50'
-                            : 'text-gray-500 hover:text-red-600 hover:bg-red-50'
-                        }`}
-                      >
-                        <ThumbsUp className="w-3.5 h-3.5" />
-                        <span className="tabular-nums">{item.likes}</span>
-                      </button>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 mb-1.5">
+                          <span className="text-sm text-gray-900">{item.author}{currentUser && item.author === currentUser.nickname ? ' ·我' : ''}</span>
+                          <span className="text-xs text-gray-400">{item.timestamp}</span>
+                        </div>
+                        <p className="text-sm text-gray-700 mb-3 leading-relaxed">{item.content}</p>
+                        <button
+                          onClick={() => toggleCommentLike(item.id)}
+                          className={`flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg transition-all ${
+                            commentLiked
+                              ? 'text-red-600 bg-red-50'
+                              : 'text-gray-500 hover:text-red-600 hover:bg-red-50'
+                          }`}
+                        >
+                          <ThumbsUp className="w-3.5 h-3.5" />
+                          <span className="tabular-nums">{item.likes}</span>
+                        </button>
+                      </div>
                     </div>
                   </div>
-                </div>
-              );
-            })
+                );
+              })}
+              <InfiniteScrollLoader
+                loading={commentsLoading[post.id] ?? false}
+                hasMore={commentsHasMore[post.id] ?? false}
+                sentinelRef={sentinelRef}
+                loadingText="加载更多评论..."
+                noMoreText="— 没有更多评论了 —"
+              />
+            </>
           )}
         </div>
 

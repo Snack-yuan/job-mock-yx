@@ -12,7 +12,7 @@ import { ToastProvider } from './components/ToastProvider';
 import { getToken, getStoredUser, removeToken } from './services/api';
 
 function AppContent() {
-  const { getPostById } = useApp();
+  const { getPostById, refreshPosts, refreshCompanies } = useApp();
   const [authenticated, setAuthenticated] = useState<boolean | null>(null);
   const [activeTab, setActiveTab] = useState('home');
   const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
@@ -32,7 +32,10 @@ function AppContent() {
 
   const handleLoginSuccess = useCallback(() => {
     setAuthenticated(true);
-  }, []);
+    // 登录后加载第一页数据
+    refreshPosts();
+    refreshCompanies();
+  }, [refreshPosts, refreshCompanies]);
 
   const handleLogout = useCallback(() => {
     removeToken();

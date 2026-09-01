@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Search, PenSquare, RefreshCw } from 'lucide-react';
 import { PostCard } from './PostCard';
 import { emotionTags } from '../data/mockData';
+import type { EmotionTag } from '../types';
 import { useApp } from '../context/AppContext';
-import { filterPostsByEmotionLabel, filterPostsBySearch } from '../utils/filters';
+import { useInfiniteScroll, InfiniteScrollLoader } from '../hooks/useInfiniteScroll';
 
 interface HomePageProps {
   onPostClick: (postId: string) => void;
@@ -11,23 +12,52 @@ interface HomePageProps {
 }
 
 export function HomePage({ onPostClick, onCreatePost }: HomePageProps) {
-  const { posts, refreshPosts } = useApp();
+  const { posts, postsLoading, postsHasMore, loadMorePosts, refreshPosts } = useApp();
   const [refreshing, setRefreshing] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [activeTag, setActiveTag] = useState<string | null>(null);
+  const debounceTimer = useRef<ReturnType<typeof setTimeout>>();
+
+  const triggerSearch = useCallback(
+    (search: string, tag: string | null) => {
+      const params: { search?: string; tag?: string } = {};
+      if (search.trim()) params.search = search.trim();
+      if (tag) params.tag = tag;
+      refreshPosts(Object.keys(params).length > 0 ? params : undefined);
+    },
+    [refreshPosts],
+  );
+
+  // 搜索或标签筛选变化时，防抖 300ms 后请求后端接口
+  useEffect(() => {
+    if (debounceTimer.current) {
+      clearTimeout(debounceTimer.current);
+    }
+    debounceTimer.current = setTimeout(() => {
+      triggerSearch(searchQuery, activeTag);
+    }, 300);
+    return () => {
+      if (debounceTimer.current) clearTimeout(debounceTimer.current);
+    };
+  }, [searchQuery, activeTag, triggerSearch]);
 
   const handleRefresh = async () => {
     setRefreshing(true);
+    setSearchQuery('');
+    setActiveTag(null);
     await refreshPosts();
     setRefreshing(false);
   };
-  const [searchQuery, setSearchQuery] = useState('');
-  const [activeEmotion, setActiveEmotion] = useState<string | null>(null);
 
-  const filteredPosts = useMemo(() => {
-    let result = posts;
-    result = filterPostsBySearch(result, searchQuery);
-    result = filterPostsByEmotionLabel(result, activeEmotion);
-    return result;
-  }, [posts, searchQuery, activeEmotion]);
+  const handleTagClick = (emotion: EmotionTag) => {
+    setActiveTag((prev) => (prev === emotion.tag ? null : emotion.tag));
+  };
+
+  const { containerRef, sentinelRef } = useInfiniteScroll({
+    hasMore: postsHasMore,
+    loading: postsLoading,
+    onLoadMore: loadMorePosts,
+  });
 
   return (
     <div className="flex flex-col h-full bg-gradient-to-b from-blue-50/30 to-purple-50/20">
@@ -62,9 +92,9 @@ export function HomePage({ onPostClick, onCreatePost }: HomePageProps) {
         <div className="px-5 pb-5 overflow-x-auto">
           <div className="flex gap-3 min-w-max">
             <button
-              onClick={() => setActiveEmotion(null)}
+              onClick={() => setActiveTag(null)}
               className={`flex items-center gap-2 px-5 py-3 rounded-full border shadow-md transition-all whitespace-nowrap ${
-                activeEmotion === null
+                activeTag === null
                   ? 'bg-white text-blue-600 border-white scale-105'
                   : 'bg-white/95 backdrop-blur hover:bg-white border-white/50'
               }`}
@@ -74,11 +104,9 @@ export function HomePage({ onPostClick, onCreatePost }: HomePageProps) {
             {emotionTags.map((emotion) => (
               <button
                 key={emotion.tag}
-                onClick={() =>
-                  setActiveEmotion(activeEmotion === emotion.label ? null : emotion.label)
-                }
+                onClick={() => handleTagClick(emotion)}
                 className={`flex items-center gap-2 px-5 py-3 rounded-full border shadow-md transition-all whitespace-nowrap active:scale-95 ${
-                  activeEmotion === emotion.label
+                  activeTag === emotion.tag
                     ? 'bg-white text-blue-600 border-white scale-105'
                     : 'bg-white/95 backdrop-blur hover:bg-white border-white/50'
                 }`}
@@ -91,22 +119,31 @@ export function HomePage({ onPostClick, onCreatePost }: HomePageProps) {
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto">
-        {filteredPosts.length === 0 ? (
+      <div ref={containerRef} className="flex-1 overflow-y-auto">
+        {posts.length === 0 && !postsLoading ? (
           <div className="flex flex-col items-center justify-center py-20 px-4">
-            <div className="text-6xl mb-4">{searchQuery || activeEmotion ? '🔍' : '🤔'}</div>
+            <div className="text-6xl mb-4">{searchQuery || activeTag ? '🔍' : '🤔'}</div>
             <p className="text-gray-600 text-center mb-2">
-              {searchQuery || activeEmotion ? '没有找到匹配的内容' : '这里暂时还没有内容'}
+              {searchQuery || activeTag ? '没有找到匹配的内容' : '这里暂时还没有内容'}
             </p>
             <p className="text-gray-500 text-sm text-center">
-              {searchQuery || activeEmotion ? '换个关键词试试' : '不如你来发第一条？'}
+              {searchQuery || activeTag ? '换个关键词试试' : '不如你来发第一条？'}
             </p>
           </div>
         ) : (
           <div className="bg-white shadow-sm rounded-t-3xl mt-2">
-            {filteredPosts.map((post) => (
+            {posts.map((post) => (
               <PostCard key={post.id} post={post} onClick={() => onPostClick(post.id)} />
             ))}
+            <InfiniteScrollLoader
+              loading={postsLoading}
+              hasMore={postsHasMore}
+              sentinelRef={sentinelRef}
+              empty={posts.length === 0 && !postsLoading}
+              loadingText="加载中..."
+              noMoreText="— 没有更多了 —"
+              emptyText="暂无内容"
+            />
           </div>
         )}
       </div>

@@ -40,11 +40,12 @@ export function ProfilePage({ onPostClick, onLogout }: ProfilePageProps) {
     markNotificationRead,
     markAllNotificationsRead,
     reports,
+    anonymousPreference,
+    setAnonymousPreference,
   } = useApp();
 
   const userStats = getUserStats();
   const [view, setView] = useState<ProfileView>("main");
-  const [isAnonymousGlobal, setIsAnonymousGlobal] = useState(true);
   const [showCommentDetail, setShowCommentDetail] = useState<string | null>(null);
   const [showLogoutDialog, setShowLogoutDialog] = useState(false);
   const [showFeedbackDialog, setShowFeedbackDialog] = useState(false);
@@ -290,14 +291,14 @@ export function ProfilePage({ onPostClick, onLogout }: ProfilePageProps) {
             <button
               type="button"
               role="switch"
-              aria-checked={isAnonymousGlobal}
-              onClick={() => setIsAnonymousGlobal(!isAnonymousGlobal)}
+              aria-checked={anonymousPreference}
+              onClick={() => setAnonymousPreference(!anonymousPreference)}
               className={`relative w-14 h-7 rounded-full transition-colors flex-shrink-0 ${
-                isAnonymousGlobal ? "bg-gradient-to-r from-blue-500 to-purple-500" : "bg-gray-300"
+                anonymousPreference ? "bg-gradient-to-r from-blue-500 to-purple-500" : "bg-gray-300"
               }`}>
               <span
                 className={`absolute top-1/2 -translate-y-1/2 w-5 h-5 bg-white rounded-full shadow-md transition-transform ${
-                  isAnonymousGlobal ? "translate-x-1" : "translate-x-[-24px]"
+                  anonymousPreference ? "translate-x-1" : "translate-x-[-24px]"
                 }`}
               />
             </button>

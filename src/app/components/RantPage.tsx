@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { PenSquare, RefreshCw } from 'lucide-react';
 import { PostCard } from './PostCard';
 import { hotTopics } from '../data/mockData';
 import { useApp } from '../context/AppContext';
-import { filterPostsByType, filterRantPostsByTopic } from '../utils/filters';
+import { useInfiniteScroll, InfiniteScrollLoader } from '../hooks/useInfiniteScroll';
 
 interface RantPageProps {
   onPostClick: (postId: string) => void;
@@ -11,20 +11,34 @@ interface RantPageProps {
 }
 
 export function RantPage({ onPostClick, onCreatePost }: RantPageProps) {
-  const { posts, refreshPosts } = useApp();
-  const [activeTag, setActiveTag] = useState('hot');
+  const { posts, postsLoading, postsHasMore, loadMorePosts, refreshPosts } = useApp();
+  const [activeTag, setActiveTag] = useState<string>('hot');
   const [refreshing, setRefreshing] = useState(false);
+
+  const triggerSearch = useCallback(
+    (tag: string) => {
+      refreshPosts({ type: 'rant', tag });
+    },
+    [refreshPosts],
+  );
+
+  // 标签变化时刷新数据
+  useEffect(() => {
+    triggerSearch(activeTag);
+  }, [activeTag, triggerSearch]);
 
   const handleRefresh = async () => {
     setRefreshing(true);
-    await refreshPosts();
+    setActiveTag('hot');
+    await refreshPosts({ type: 'rant', tag: 'hot' });
     setRefreshing(false);
   };
 
-  const rantPosts = useMemo(() => {
-    const rants = filterPostsByType(posts, 'rant');
-    return filterRantPostsByTopic(rants, activeTag);
-  }, [posts, activeTag]);
+  const { containerRef, sentinelRef } = useInfiniteScroll({
+    hasMore: postsHasMore,
+    loading: postsLoading,
+    onLoadMore: loadMorePosts,
+  });
 
   return (
     <div className="flex flex-col h-full bg-gradient-to-b from-red-50/30 to-pink-50/20">
@@ -63,8 +77,8 @@ export function RantPage({ onPostClick, onCreatePost }: RantPageProps) {
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto">
-        {rantPosts.length === 0 ? (
+      <div ref={containerRef} className="flex-1 overflow-y-auto">
+        {posts.length === 0 && !postsLoading ? (
           <div className="flex flex-col items-center justify-center py-20 px-4">
             <div className="text-6xl mb-4">😶</div>
             <p className="text-gray-600 text-center mb-2">这个分类还没有内容</p>
@@ -72,9 +86,16 @@ export function RantPage({ onPostClick, onCreatePost }: RantPageProps) {
           </div>
         ) : (
           <div className="bg-white shadow-sm rounded-t-3xl mt-2">
-            {rantPosts.map((post) => (
+            {posts.map((post) => (
               <PostCard key={post.id} post={post} onClick={() => onPostClick(post.id)} />
             ))}
+            <InfiniteScrollLoader
+              loading={postsLoading}
+              hasMore={postsHasMore}
+              sentinelRef={sentinelRef}
+              loadingText="加载中..."
+              noMoreText="— 没有更多了 —"
+            />
           </div>
         )}
       </div>

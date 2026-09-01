@@ -27,7 +27,7 @@ export function removeToken(): void {
   localStorage.removeItem(KEEP_LOGIN_KEY);
 }
 
-export function getStoredUser(): { id: string; username: string; nickname: string; avatar: string; isAdmin: boolean } | null {
+export function getStoredUser(): { id: string; username: string; nickname: string; avatar: string; isAdmin: boolean; anonymousPreference: boolean } | null {
   try {
     const raw = localStorage.getItem(USER_KEY);
     return raw ? JSON.parse(raw) : null;
@@ -36,7 +36,7 @@ export function getStoredUser(): { id: string; username: string; nickname: strin
   }
 }
 
-export function setStoredUser(user: { id: string; username: string; nickname: string; avatar: string; isAdmin: boolean }): void {
+export function setStoredUser(user: { id: string; username: string; nickname: string; avatar: string; isAdmin: boolean; anonymousPreference: boolean }): void {
   localStorage.setItem(USER_KEY, JSON.stringify(user));
 }
 
@@ -219,7 +219,7 @@ async function request<T>(
 // ====== Auth API ======
 export const authApi = {
   login: (username: string, password: string) =>
-    request<{ user: { id: string; username: string; nickname: string; avatar: string; isAdmin: boolean }; token: string; refreshToken: string }>(
+    request<{ user: { id: string; username: string; nickname: string; avatar: string; isAdmin: boolean; anonymousPreference: boolean }; token: string; refreshToken: string }>(
       '/api/auth/login',
       { method: 'POST', body: JSON.stringify({ username, password }) },
     ),
@@ -236,10 +236,16 @@ export const authApi = {
     ),
 
   refresh: (refreshToken: string) =>
-    request<{ user: { id: string; username: string; nickname: string; avatar: string; isAdmin: boolean }; token: string; refreshToken: string }>(
+    request<{ user: { id: string; username: string; nickname: string; avatar: string; isAdmin: boolean; anonymousPreference: boolean }; token: string; refreshToken: string }>(
       '/api/auth/refresh',
       { method: 'POST', body: JSON.stringify({ refreshToken }) },
     ),
+
+  updateAnonymousPreference: (anonymousPreference: boolean) =>
+    request<void>('/api/auth/anonymous-preference', {
+      method: 'PUT',
+      body: JSON.stringify({ anonymousPreference }),
+    }),
 };
 
 // ====== Posts API ======

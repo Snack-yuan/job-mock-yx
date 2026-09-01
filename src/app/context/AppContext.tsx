@@ -1,6 +1,6 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { postsApi, commentsApi, companiesApi, reportsApi, authApi, getStoredUser } from "../services/api";
+import { postsApi, commentsApi, companiesApi, reportsApi, authApi, getStoredUser, setStoredUser } from "../services/api";
 import type { Comment, Company, Notification, Post, PostType, ReportReason } from "../types";
 import { sanitizeText, validateCommentInput, validatePostInput } from "../utils/validation";
 
@@ -16,9 +16,18 @@ interface AppContextValue {
   notifications: Notification[];
   unreadNotifications: number;
   loading: boolean;
+  postsLoading: boolean;
+  postsHasMore: boolean;
+  companiesLoading: boolean;
+  companiesHasMore: boolean;
+  commentsLoading: Record<string, boolean>;
+  commentsHasMore: Record<string, boolean>;
+  anonymousPreference: boolean;
+  setAnonymousPreference: (value: boolean) => Promise<void>;
   getPostById: (id: string) => Post | undefined;
   getCommentsForPost: (postId: string) => Comment[];
   loadCommentsForPost: (postId: string) => Promise<void>;
+  loadMoreCommentsForPost: (postId: string) => Promise<void>;
   getUserPosts: () => Post[];
   getUserComments: () => (Comment & { postTitle: string })[];
   getSavedCompanyList: () => Company[];
@@ -39,15 +48,15 @@ interface AppContextValue {
   markNotificationRead: (notificationId: string) => void;
   markAllNotificationsRead: () => void;
   getUserStats: () => { rants: number; guides: number; saved: number; questions: number; answers: number };
-  refreshPosts: () => Promise<void>;
-  refreshCompanies: () => Promise<void>;
+  refreshPosts: (params?: { search?: string; type?: string; tag?: string }) => Promise<void>;
+  loadMorePosts: () => Promise<void>;
+  refreshCompanies: (params?: { search?: string; riskLevel?: string }) => Promise<void>;
+  loadMoreCompanies: () => Promise<void>;
 }
+
+const PAGE_SIZE = 20;
 
 const AppContext = createContext<AppContextValue | null>(null);
-
-function generateId(prefix: string): string {
-  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-}
 
 function formatTimestamp(dateStr: string): string {
   const date = new Date(dateStr);
@@ -62,7 +71,6 @@ function formatTimestamp(dateStr: string): string {
   return date.toLocaleDateString("zh-CN");
 }
 
-/** 过滤乱码字符：替换字符 U+FFFD 或连续?? */
 function sanitizeGarbledText(text: string): string {
   return text
     .replace(/\uFFFD/g, "")
@@ -129,33 +137,109 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [reports, setReports] = useState<Report[]>([]);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(true);
+  const [postsLoading, setPostsLoading] = useState(false);
+  const [postsHasMore, setPostsHasMore] = useState(true);
+  const [postsPage, setPostsPage] = useState(1);
+  const [companiesLoading, setCompaniesLoading] = useState(false);
+  const [companiesHasMore, setCompaniesHasMore] = useState(true);
+  const [companiesPage, setCompaniesPage] = useState(1);
+  const [commentsLoading, setCommentsLoading] = useState<Record<string, boolean>>({});
+  const [commentsHasMore, setCommentsHasMore] = useState<Record<string, boolean>>({});
+  const [commentsPage, setCommentsPage] = useState<Record<string, number>>({});
+  const [anonymousPreference, setAnonymousPreferenceState] = useState(() => {
+    const user = getStoredUser();
+    return user ? user.anonymousPreference : true;
+  });
 
-  // 初始加载数据
-  const refreshPosts = useCallback(async () => {
+  const setAnonymousPreference = useCallback(async (value: boolean) => {
     try {
-      const result = await postsApi.list();
-      const mapped = (result.items || []).map(mapApiPostToPost);
-      setPosts(mapped);
+      await authApi.updateAnonymousPreference(value);
+      setAnonymousPreferenceState(value);
+      const user = getStoredUser();
+      if (user) {
+        setStoredUser({ ...user, anonymousPreference: value });
+      }
+    } catch (err: any) {
+      toast.error(err.message || "更新匿名偏好失败");
+      throw err;
+    }
+  }, [toast]);
+
+  // 当前查询参数状态
+  const currentQueryParamsRef = useRef<{ search?: string; tag?: string; type?: string }>({});
+
+  // ====== Posts: 分页加载 ======
+  const refreshPosts = useCallback(async (params?: { search?: string; type?: string; tag?: string }) => {
+    currentQueryParamsRef.current = params ?? {};
+    setPostsLoading(true);
+    setPostsPage(1);
+    try {
+      const result = await postsApi.list({ page: 1, pageSize: PAGE_SIZE, ...params });
+      setPosts((result.items || []).map(mapApiPostToPost));
+      setPostsHasMore(result.pagination?.hasMore ?? false);
     } catch (err) {
       console.error("加载帖子失败:", err);
+    } finally {
+      setPostsLoading(false);
     }
   }, []);
 
-  const refreshCompanies = useCallback(async () => {
+  const loadMorePosts = useCallback(async () => {
+    setPostsLoading(true);
+    const nextPage = postsPage + 1;
     try {
-      const result = await companiesApi.list();
-      const mapped = (result.items || []).map(mapApiCompanyToCompany);
-      setCompanies(mapped);
+      const result = await postsApi.list({
+        page: nextPage,
+        pageSize: PAGE_SIZE,
+        ...currentQueryParamsRef.current,
+      });
+      const mapped = (result.items || []).map(mapApiPostToPost);
+      setPosts((prev) => [...prev, ...mapped]);
+      setPostsPage(nextPage);
+      setPostsHasMore(result.pagination?.hasMore ?? false);
+    } catch (err) {
+      console.error("加载更多帖子失败:", err);
+    } finally {
+      setPostsLoading(false);
+    }
+  }, [postsPage]);
+
+  // ====== Companies: 分页加载 ======
+  const refreshCompanies = useCallback(async (params?: { search?: string; riskLevel?: string }) => {
+    setCompaniesLoading(true);
+    setCompaniesPage(1);
+    try {
+      const result = await companiesApi.list({ page: 1, pageSize: PAGE_SIZE, ...params });
+      setCompanies((result.items || []).map(mapApiCompanyToCompany));
+      setCompaniesHasMore(result.pagination?.hasMore ?? false);
     } catch (err) {
       console.error("加载企业数据失败:", err);
+    } finally {
+      setCompaniesLoading(false);
     }
   }, []);
 
+  const loadMoreCompanies = useCallback(async () => {
+    setCompaniesLoading(true);
+    const nextPage = companiesPage + 1;
+    try {
+      const result = await companiesApi.list({ page: nextPage, pageSize: PAGE_SIZE });
+      const mapped = (result.items || []).map(mapApiCompanyToCompany);
+      setCompanies((prev) => [...prev, ...mapped]);
+      setCompaniesPage(nextPage);
+      setCompaniesHasMore(result.pagination?.hasMore ?? false);
+    } catch (err) {
+      console.error("加载更多企业数据失败:", err);
+    } finally {
+      setCompaniesLoading(false);
+    }
+  }, [companiesPage]);
+
+  // ====== 初始加载 ======
   useEffect(() => {
     async function init() {
       setLoading(true);
       await Promise.all([refreshPosts(), refreshCompanies()]);
-      // 加载用户点赞/收藏/有用状态
       try {
         const [likedPostResult, likedCommentResult, companyStateResult] = await Promise.all([
           postsApi.getLikedIds(),
@@ -172,24 +256,45 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setLoading(false);
     }
     init();
-  }, [refreshPosts, refreshCompanies]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const getPostById = useCallback((id: string) => posts.find((p) => p.id === id), [posts]);
 
-  const getCommentsForPost = useCallback(
-    async (postId: string): Promise<Comment[]> => {
-      if (comments[postId]) return comments[postId];
-      try {
-        const result = await commentsApi.listByPost(postId);
-        const mapped = (result.items || []).map(mapApiCommentToComment);
-        setComments((prev) => ({ ...prev, [postId]: mapped }));
-        return mapped;
-      } catch {
-        return [];
-      }
-    },
-    [comments],
-  );
+  // ====== Comments: 分页加载 ======
+  const loadCommentsForPost = useCallback(async (postId: string) => {
+    setCommentsLoading((prev) => ({ ...prev, [postId]: true }));
+    setCommentsPage((prev) => ({ ...prev, [postId]: 1 }));
+    try {
+      const result = await commentsApi.listByPost(postId, { page: 1, pageSize: PAGE_SIZE });
+      setComments((prev) => ({ ...prev, [postId]: (result.items || []).map(mapApiCommentToComment) }));
+      setCommentsHasMore((prev) => ({ ...prev, [postId]: result.pagination?.hasMore ?? false }));
+    } catch {
+      // 静默失败
+    } finally {
+      setCommentsLoading((prev) => ({ ...prev, [postId]: false }));
+    }
+  }, []);
+
+  const loadMoreCommentsForPost = useCallback(async (postId: string) => {
+    const currentPage = commentsPage[postId] || 1;
+    setCommentsLoading((prev) => ({ ...prev, [postId]: true }));
+    const nextPage = currentPage + 1;
+    try {
+      const result = await commentsApi.listByPost(postId, { page: nextPage, pageSize: PAGE_SIZE });
+      const mapped = (result.items || []).map(mapApiCommentToComment);
+      setComments((prev) => ({
+        ...prev,
+        [postId]: [...(prev[postId] || []), ...mapped],
+      }));
+      setCommentsPage((prev) => ({ ...prev, [postId]: nextPage }));
+      setCommentsHasMore((prev) => ({ ...prev, [postId]: result.pagination?.hasMore ?? false }));
+    } catch {
+      // 静默失败
+    } finally {
+      setCommentsLoading((prev) => ({ ...prev, [postId]: false }));
+    }
+  }, [commentsPage]);
 
   const getUserPosts = useCallback(() => {
     const user = getStoredUser();
@@ -220,7 +325,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (!validation.valid) {
           return { success: false, error: validation.error };
         }
-        const result = await postsApi.create({
+        await postsApi.create({
           type: input.type,
           title: sanitizeText(input.title),
           content: sanitizeText(input.content),
@@ -247,12 +352,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
           return { success: false, error: validation.error };
         }
         await commentsApi.create(postId, sanitizeText(content), isAnonymous);
-        // 刷新评论
-        try {
-          const result = await commentsApi.listByPost(postId);
-          const mapped = (result.items || []).map(mapApiCommentToComment);
-          setComments((prev) => ({ ...prev, [postId]: mapped }));
-        } catch {}
+        // 刷新评论（重新加载第一页）
+        await loadCommentsForPost(postId);
         // 更新帖子评论数
         setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, comments: p.comments + 1 } : p)));
         toast.success("评论发送成功");
@@ -262,13 +363,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
         return { success: false, error: err.message || "评论失败" };
       }
     },
-    [toast],
+    [loadCommentsForPost, toast],
   );
 
   const togglePostLike = useCallback(
     async (postId: string) => {
       const wasLiked = likedPostIds.has(postId);
-      // 乐观更新
       setLikedPostIds((prev) => {
         const next = new Set(prev);
         wasLiked ? next.delete(postId) : next.add(postId);
@@ -278,7 +378,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       try {
         await postsApi.toggleLike(postId);
       } catch {
-        // 回滚
         setLikedPostIds((prev) => {
           const next = new Set(prev);
           wasLiked ? next.add(postId) : next.delete(postId);
@@ -393,27 +492,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
       guides: userPosts.filter((p) => p.type === "guide").length,
       saved: savedCompanyIds.size,
       questions: userPosts.filter((p) => p.type === "question").length,
-      answers: 0, // 从 API 获取评论数
+      answers: 0,
     };
   }, [posts, savedCompanyIds]);
 
-  // 修复 getCommentsForPost 的类型签名
   const getCommentsForPostSync = useCallback(
     (postId: string): Comment[] => {
       return comments[postId] ?? [];
     },
     [comments],
   );
-
-  const loadCommentsForPost = useCallback(async (postId: string) => {
-    try {
-      const result = await commentsApi.listByPost(postId);
-      const mapped = (result.items || []).map(mapApiCommentToComment);
-      setComments((prev) => ({ ...prev, [postId]: mapped }));
-    } catch {
-      // 静默失败
-    }
-  }, []);
 
   const value = useMemo<AppContextValue>(
     () => ({
@@ -428,9 +516,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
       notifications,
       unreadNotifications,
       loading,
+      postsLoading,
+      postsHasMore,
+      companiesLoading,
+      companiesHasMore,
+      commentsLoading,
+      commentsHasMore,
+      anonymousPreference,
+      setAnonymousPreference,
       getPostById,
       getCommentsForPost: getCommentsForPostSync,
       loadCommentsForPost,
+      loadMoreCommentsForPost,
       getUserPosts: () => {
         const user = getStoredUser();
         if (!user) return [];
@@ -459,35 +556,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
       markAllNotificationsRead,
       getUserStats,
       refreshPosts,
+      loadMorePosts,
       refreshCompanies,
+      loadMoreCompanies,
     }),
     [
-      posts,
-      companies,
-      comments,
-      likedPostIds,
-      likedCommentIds,
-      usefulCompanyIds,
-      savedCompanyIds,
-      reports,
-      notifications,
-      unreadNotifications,
-      loading,
-      getPostById,
-      getCommentsForPostSync,
-      loadCommentsForPost,
-      addPost,
-      addComment,
-      togglePostLike,
-      toggleCommentLike,
-      toggleCompanyUseful,
-      toggleCompanySaved,
-      addReport,
-      markNotificationRead,
-      markAllNotificationsRead,
-      getUserStats,
-      refreshPosts,
-      refreshCompanies,
+      posts, companies, comments, likedPostIds, likedCommentIds,
+      usefulCompanyIds, savedCompanyIds, reports, notifications,
+      unreadNotifications, loading, postsLoading, postsHasMore,
+      companiesLoading, companiesHasMore, commentsLoading, commentsHasMore,
+      anonymousPreference, setAnonymousPreference,
+      getPostById, getCommentsForPostSync, loadCommentsForPost, loadMoreCommentsForPost,
+      addPost, addComment, togglePostLike, toggleCommentLike,
+      toggleCompanyUseful, toggleCompanySaved, addReport,
+      markNotificationRead, markAllNotificationsRead, getUserStats,
+      refreshPosts, loadMorePosts, refreshCompanies, loadMoreCompanies,
     ],
   );
 

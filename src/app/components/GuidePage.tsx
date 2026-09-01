@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { CompanyCard } from './CompanyCard';
 import { useApp } from '../context/AppContext';
+import { useInfiniteScroll, InfiniteScrollLoader } from '../hooks/useInfiniteScroll';
 
 export function GuidePage() {
-  const { companies, refreshCompanies } = useApp();
+  const { companies, companiesLoading, companiesHasMore, loadMoreCompanies, refreshCompanies } = useApp();
   const [refreshing, setRefreshing] = useState(false);
 
   const handleRefresh = async () => {
@@ -12,6 +13,12 @@ export function GuidePage() {
     await refreshCompanies();
     setRefreshing(false);
   };
+
+  const { containerRef, sentinelRef } = useInfiniteScroll({
+    hasMore: companiesHasMore,
+    loading: companiesLoading,
+    onLoadMore: loadMoreCompanies,
+  });
 
   return (
     <div className="flex flex-col h-full bg-gradient-to-b from-amber-50/30 to-orange-50/20">
@@ -35,15 +42,26 @@ export function GuidePage() {
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-5">
-        {companies.length === 0 ? (
+      <div ref={containerRef} className="flex-1 overflow-y-auto p-5">
+        {companies.length === 0 && !companiesLoading ? (
           <div className="flex flex-col items-center justify-center py-20">
             <div className="text-6xl mb-4">🛡️</div>
             <p className="text-gray-600 text-center mb-2">还没有避坑信息</p>
             <p className="text-gray-500 text-sm text-center">快来分享你的经历</p>
           </div>
         ) : (
-          companies.map((company) => <CompanyCard key={company.id} company={company} />)
+          <>
+            {companies.map((company) => (
+              <CompanyCard key={company.id} company={company} />
+            ))}
+            <InfiniteScrollLoader
+              loading={companiesLoading}
+              hasMore={companiesHasMore}
+              sentinelRef={sentinelRef}
+              loadingText="加载中..."
+              noMoreText="— 没有更多了 —"
+            />
+          </>
         )}
       </div>
     </div>
