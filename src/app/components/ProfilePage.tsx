@@ -308,7 +308,7 @@ export function ProfilePage({ onPostClick, onLogout }: ProfilePageProps) {
               👁️
               <span className="text-sm font-medium text-blue-700">匿名状态下，他人将看到：</span>
             </div>
-            <p className="text-sm text-blue-600/80">"{getStoredUser().anonymousName}"</p>
+            <p className="text-sm text-blue-600/80">"{getStoredUser()?.nickname || "匿名用户"}"</p>
           </div>
         </div>
 
@@ -317,7 +317,7 @@ export function ProfilePage({ onPostClick, onLogout }: ProfilePageProps) {
           <div className="flex items-center gap-3">
             <div className="w-12 h-12 bg-gradient-to-br from-blue-400 to-purple-400 rounded-full flex items-center justify-center text-white text-xl">👤</div>
             <div>
-              <p className="font-medium text-gray-900">{getStoredUser().displayName}</p>
+              <p className="font-medium text-gray-900">{getStoredUser()?.nickname || getStoredUser()?.username || "用户"}</p>
               <p className="text-sm text-gray-500">ID: {getStoredUser().id}</p>
             </div>
           </div>
@@ -520,7 +520,7 @@ export function ProfilePage({ onPostClick, onLogout }: ProfilePageProps) {
         <div className="flex items-center gap-4 mb-6">
           <div className="w-20 h-20 bg-white/90 backdrop-blur rounded-full flex items-center justify-center text-3xl shadow-lg">👤</div>
           <div className="flex-1">
-            <h2 className="text-white mb-1.5">{getStoredUser().displayName}</h2>
+            <h2 className="text-white mb-1.5">{getStoredUser()?.nickname || getStoredUser()?.username || "用户"}</h2>
             <div className="flex items-center gap-2">
               <span className="text-white/90 text-sm">已实名</span>
               <span className="w-1 h-1 bg-white/50 rounded-full"></span>

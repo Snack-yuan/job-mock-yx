@@ -158,8 +158,8 @@ async function request<T>(
     headers,
   });
 
-  // 401 且未重试过 → 尝试刷新 Token
-  if (response.status === 401 && !_retried) {
+  // 401/403 且未重试过 → 尝试刷新 Token
+  if ((response.status === 401 || response.status === 403) && !_retried) {
     if (!isRefreshing) {
       isRefreshing = true;
       const newToken = await refreshAccessToken();

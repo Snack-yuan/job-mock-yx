@@ -9,7 +9,7 @@ interface PostCardProps {
 
 export function PostCard({ post, onClick }: PostCardProps) {
   const currentUser = getStoredUser();
-  const isOwnPost = currentUser && post.author === currentUser.nickname;
+  const isOwnPost = currentUser && post.authorId === currentUser.id;
   const getTypeLabel = (type: Post['type']) => {
     switch (type) {
       case 'rant':

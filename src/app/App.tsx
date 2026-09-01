@@ -39,7 +39,7 @@ function AppContent() {
 
   const handleLogout = useCallback(() => {
     removeToken();
-    setAuthenticated(false);
+    window.location.reload();
   }, []);
 
   const selectedPost = selectedPostId ? getPostById(selectedPostId) : null;

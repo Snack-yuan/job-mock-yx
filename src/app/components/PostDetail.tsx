@@ -14,7 +14,7 @@ interface PostDetailProps {
 
 export function PostDetail({ post, onBack }: PostDetailProps) {
   const currentUser = getStoredUser();
-  const isOwnPost = currentUser && post.author === currentUser.nickname;
+  const isOwnPost = currentUser && post.authorId === currentUser.id;
   const {
     getCommentsForPost,
     addComment,
@@ -246,7 +246,7 @@ export function PostDetail({ post, onBack }: PostDetailProps) {
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 mb-1.5">
-                          <span className="text-sm text-gray-900">{item.author}{currentUser && item.author === currentUser.nickname ? ' ·我' : ''}</span>
+                          <span className="text-sm text-gray-900">{item.author}{currentUser && item.authorId === currentUser.id ? ' ·我' : ''}</span>
                           <span className="text-xs text-gray-400">{item.timestamp}</span>
                         </div>
                         <p className="text-sm text-gray-700 mb-3 leading-relaxed">{item.content}</p>

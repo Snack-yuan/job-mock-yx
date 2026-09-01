@@ -8,6 +8,7 @@ export interface Post {
   title: string;
   content: string;
   author: string;
+  authorId: string;
   isAnonymous: boolean;
   timestamp: string;
   likes: number;
@@ -36,6 +37,7 @@ export interface Comment {
   id: string;
   postId: string;
   author: string;
+  authorId: string;
   isAnonymous: boolean;
   content: string;
   timestamp: string;

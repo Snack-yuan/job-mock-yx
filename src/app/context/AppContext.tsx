@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { postsApi, commentsApi, companiesApi, reportsApi, authApi, getStoredUser, setStoredUser } from "../services/api";
-import type { Comment, Company, Notification, Post, PostType, ReportReason } from "../types";
+import type { Comment, Company, Notification, Post, PostType, Report, ReportReason } from "../types";
 import { sanitizeText, validateCommentInput, validatePostInput } from "../utils/validation";
 
 interface AppContextValue {
@@ -89,6 +89,7 @@ function mapApiPostToPost(apiPost: any): Post {
     title: sanitizeGarbledText(apiPost.title || ""),
     content: sanitizeGarbledText(apiPost.content || ""),
     author: apiPost.author?.nickname || "匿名用户",
+    authorId: apiPost.author?.id || "",
     isAnonymous: apiPost.isAnonymous,
     timestamp: formatTimestamp(apiPost.createdAt),
     likes: apiPost.likesCount || 0,
@@ -119,10 +120,24 @@ function mapApiCommentToComment(apiComment: any): Comment {
     id: apiComment.id,
     postId: apiComment.postId,
     author: apiComment.author?.nickname || "匿名用户",
+    authorId: apiComment.author?.id || "",
     isAnonymous: apiComment.isAnonymous || false,
     content: sanitizeGarbledText(apiComment.content || ""),
     timestamp: formatTimestamp(apiComment.createdAt),
     likes: apiComment.likesCount || 0,
+  };
+}
+
+function mapApiReportToReport(apiReport: any): Report {
+  return {
+    id: apiReport.id,
+    targetId: apiReport.targetId,
+    targetType: apiReport.targetType,
+    reason: apiReport.reason,
+    detail: apiReport.detail || "",
+    reporter: apiReport.reporterId || "",
+    timestamp: formatTimestamp(apiReport.createdAt),
+    status: apiReport.status || "pending",
   };
 }
 
@@ -241,15 +256,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setLoading(true);
       await Promise.all([refreshPosts(), refreshCompanies()]);
       try {
-        const [likedPostResult, likedCommentResult, companyStateResult] = await Promise.all([
+        const [likedPostResult, likedCommentResult, companyStateResult, myReportsResult] = await Promise.all([
           postsApi.getLikedIds(),
           commentsApi.getLikedIds(),
           companiesApi.getUserStates(),
+          reportsApi.listMy({ page: 1, pageSize: 50 }),
         ]);
         setLikedPostIds(new Set(likedPostResult.ids));
         setLikedCommentIds(new Set(likedCommentResult.ids));
         setSavedCompanyIds(new Set(companyStateResult.savedIds));
         setUsefulCompanyIds(new Set(companyStateResult.usefulIds));
+        setReports((myReportsResult.items || []).map(mapApiReportToReport));
       } catch (err) {
         console.error("加载用户状态失败:", err);
       }
@@ -299,7 +316,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const getUserPosts = useCallback(() => {
     const user = getStoredUser();
     if (!user) return [];
-    return posts.filter((p) => p.author === user.nickname);
+    return posts.filter((p) => p.authorId === user.id);
   }, [posts]);
 
   const getUserComments = useCallback(() => {
@@ -307,7 +324,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!user) return [];
     return Object.values(comments)
       .flat()
-      .filter((c) => c.author === user.nickname)
+      .filter((c) => c.authorId === user.id)
       .map((c) => {
         const post = posts.find((p) => p.id === c.postId);
         return { ...c, postTitle: post?.title ?? "未知帖子" };
@@ -465,6 +482,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     async (targetId: string, targetType: "post" | "comment", reason: ReportReason, detail: string) => {
       try {
         await reportsApi.create({ targetId, targetType, reason, detail });
+        // 刷新举报记录列表
+        const result = await reportsApi.listMy({ page: 1, pageSize: 50 });
+        setReports((result.items || []).map(mapApiReportToReport));
         toast.success("举报已提交，我们会在24小时内处理");
       } catch (err: any) {
         toast.error(err.message || "举报提交失败");
@@ -486,15 +506,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const getUserStats = useCallback(() => {
     const user = getStoredUser();
     if (!user) return { rants: 0, guides: 0, saved: 0, questions: 0, answers: 0 };
-    const userPosts = posts.filter((p) => p.author === user.nickname);
+    const userPosts = posts.filter((p) => p.authorId === user.id);
     return {
       rants: userPosts.filter((p) => p.type === "rant").length,
       guides: userPosts.filter((p) => p.type === "guide").length,
       saved: savedCompanyIds.size,
       questions: userPosts.filter((p) => p.type === "question").length,
-      answers: 0,
+      answers: Object.values(comments).flat().filter((c) => c.authorId === user.id).length,
     };
-  }, [posts, savedCompanyIds]);
+  }, [posts, comments, savedCompanyIds]);
 
   const getCommentsForPostSync = useCallback(
     (postId: string): Comment[] => {
@@ -531,14 +551,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       getUserPosts: () => {
         const user = getStoredUser();
         if (!user) return [];
-        return posts.filter((p) => p.author === user.nickname);
+        return posts.filter((p) => p.authorId === user.id);
       },
       getUserComments: () => {
         const user = getStoredUser();
         if (!user) return [];
         return Object.values(comments)
           .flat()
-          .filter((c) => c.author === user.nickname)
+          .filter((c) => c.authorId === user.id)
           .map((c) => {
             const post = posts.find((p) => p.id === c.postId);
             return { ...c, postTitle: post?.title ?? "未知帖子" };
