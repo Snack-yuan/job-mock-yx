@@ -1,7 +1,16 @@
+import { Conversation, Message, Friend, FriendRequest, HotSearchItem, Post } from '../types';
+
 const TOKEN_KEY = 'jr-auth-token';
-const REFRESH_TOKEN_KEY = 'jr-auth-refresh-token';
+const REFRESH_TOKEN_KEY = 'jr-refresh-token';
 const USER_KEY = 'jr-auth-user';
 const KEEP_LOGIN_KEY = 'jr-keep-login';
+
+// ====== Token 过期回调 ======
+let onTokenExpiredCallback: (() => void) | null = null;
+
+export function setOnTokenExpired(callback: () => void) {
+  onTokenExpiredCallback = callback;
+}
 
 // ====== Token 管理 ======
 export function getToken(): string | null {
@@ -173,8 +182,7 @@ async function request<T>(
         // 刷新失败，清除登录状态
         removeToken();
         refreshSubscribers = [];
-        // 跳转到登录页
-        window.location.reload();
+        onTokenExpiredCallback?.();
         throw new ApiError('登录已过期，请重新登录', 'TOKEN_EXPIRED');
       }
     } else {
@@ -231,7 +239,7 @@ export const authApi = {
     ),
 
   profile: () =>
-    request<{ id: string; username: string; nickname: string; avatar: string; bio: string; isAdmin: boolean; createdAt: string; postsCount: number; commentsCount: number; likesReceived: number; savedPostsCount: number }>(
+    request<{ id: string; username: string; nickname: string; avatar: string; bio: string; isAdmin: boolean; createdAt: string; postsCount: number; commentsCount: number; savedPostsCount: number; rantsCount: number; guidesCount: number; questionsCount: number }>(
       '/api/auth/profile',
     ),
 
@@ -330,6 +338,66 @@ export const reportsApi = {
 export const feedbackApi = {
   create: (data: { type: string; content: string; contact?: string }) =>
     request<any>('/api/feedback', { method: 'POST', body: JSON.stringify(data) }),
+};
+
+// ====== Conversations / Messages API ======
+export const messageApi = {
+  getConversations: () => request<Conversation[]>('/api/conversations'),
+  createConversation: (targetUserId: string) =>
+    request<Conversation>('/api/conversations', {
+      method: 'POST',
+      body: JSON.stringify({ targetUserId }),
+    }),
+  getMessages: (conversationId: string, page: number = 1, pageSize: number = 20) =>
+    request<{ content: Message[]; pagination: any }>(`/api/conversations/${conversationId}/messages?page=${page}&pageSize=${pageSize}`),
+  sendMessage: (conversationId: string, content: string) =>
+    request<Message>(`/api/conversations/${conversationId}/messages`, {
+      method: 'POST',
+      body: JSON.stringify({ content }),
+    }),
+  markRead: (conversationId: string) =>
+    request<void>(`/api/conversations/${conversationId}/read`, { method: 'POST' }),
+  getUnreadCount: () => request<{ count: number }>('/api/messages/unread-count'),
+};
+
+// ====== Friends API ======
+export const friendApi = {
+  getFriends: () => request<Friend[]>('/api/friends'),
+  sendFriendRequest: (targetUserId: string) =>
+    request<void>('/api/friends/request', {
+      method: 'POST',
+      body: JSON.stringify({ targetUserId }),
+    }),
+  getPendingRequests: () => request<FriendRequest[]>('/api/friends/requests/pending'),
+  handleFriendRequest: (requestId: string, action: 'accept' | 'reject') =>
+    request<void>(`/api/friends/request/${requestId}/${action}`, { method: 'POST' }),
+};
+
+// ====== Tracking API ======
+export const trackingApi = {
+  batchReportEvents: (events: {
+    eventType: string;
+    targetType?: string;
+    targetId?: string;
+    pageName?: string;
+    extraData?: string;
+    durationSeconds?: number;
+    sessionId: string;
+  }[]) => request<void>('/api/events/batch', {
+    method: 'POST',
+    body: JSON.stringify(events),
+  }),
+};
+
+// ====== Hot Search API ======
+export const hotSearchApi = {
+  getHotSearch: () => request<HotSearchItem[]>('/api/hot-search'),
+};
+
+// ====== Recommended Posts API ======
+export const recommendationApi = {
+  getRecommendedPosts: (page: number = 1, pageSize: number = 20) =>
+    request<{ items: any[]; pagination: any }>(`/api/posts/recommended?page=${page}&pageSize=${pageSize}`),
 };
 
 export { ApiError };

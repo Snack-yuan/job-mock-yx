@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   FileText,
   Bookmark,
@@ -9,6 +9,7 @@ import {
   Shield,
   Flag,
   Info,
+  Users,
   ChevronRight,
   ArrowLeft,
   ThumbsUp,
@@ -21,8 +22,10 @@ import { getStoredUser, clearLocalCache } from "../services/api";
 import { CompanyCard } from "./CompanyCard";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { FeedbackDialog } from "./FeedbackDialog";
+import { ConversationList } from "./ConversationList";
+import { FriendList } from "./FriendList";
 
-type ProfileView = "main" | "myposts" | "saved" | "myanswers" | "notifications" | "anonymity" | "privacy" | "reports" | "about" | "feedback";
+type ProfileView = "main" | "myposts" | "saved" | "myanswers" | "notifications" | "conversations" | "friends" | "anonymity" | "privacy" | "reports" | "about" | "feedback";
 
 interface ProfilePageProps {
   onPostClick?: (postId: string) => void;
@@ -42,6 +45,8 @@ export function ProfilePage({ onPostClick, onLogout }: ProfilePageProps) {
     reports,
     anonymousPreference,
     setAnonymousPreference,
+    messageUnreadCount,
+    refreshMessageUnreadCount,
   } = useApp();
 
   const userStats = getUserStats();
@@ -50,6 +55,11 @@ export function ProfilePage({ onPostClick, onLogout }: ProfilePageProps) {
   const [showLogoutDialog, setShowLogoutDialog] = useState(false);
   const [showFeedbackDialog, setShowFeedbackDialog] = useState(false);
   const [showClearCacheDialog, setShowClearCacheDialog] = useState(false);
+
+  // 刷新消息未读数
+  useEffect(() => {
+    refreshMessageUnreadCount();
+  }, [refreshMessageUnreadCount]);
 
   const handleBack = () => setView("main");
 
@@ -63,6 +73,10 @@ export function ProfilePage({ onPostClick, onLogout }: ProfilePageProps) {
         return renderMyAnswers();
       case "notifications":
         return renderNotifications();
+      case "conversations":
+        return <ConversationList onBack={handleBack} />;
+      case "friends":
+        return <FriendList onBack={handleBack} />;
       case "anonymity":
         return renderAnonymitySettings();
       case "privacy":
@@ -447,7 +461,7 @@ export function ProfilePage({ onPostClick, onLogout }: ProfilePageProps) {
         <div className="bg-white rounded-2xl p-8 border border-gray-100 text-center">
           <div className="text-5xl mb-4">💼</div>
           <h3 className="text-xl font-bold text-gray-900 mb-2">求职吐槽社区</h3>
-          <p className="text-sm text-gray-500 mb-4">v0.0.1 · 原型阶段</p>
+          <p className="text-sm text-gray-500 mb-4">v0.1.0 · 开发阶段</p>
           <p className="text-sm text-gray-600 leading-relaxed">
             一个为求职者打造的轻量级社区，帮助求职者在匿名/实名环境下分享面试经历、企业避坑信息与求职提问。
           </p>
@@ -459,7 +473,10 @@ export function ProfilePage({ onPostClick, onLogout }: ProfilePageProps) {
             <li className="flex items-center gap-2">😤 吐槽面试经历，获得情感共鸣</li>
             <li className="flex items-center gap-2">🛡️ 分享企业避坑信息，帮助他人</li>
             <li className="flex items-center gap-2">❓ 提问求职问题，获得解答</li>
+            <li className="flex items-center gap-2">💬 一对一私信沟通，添加好友交流</li>
+            <li className="flex items-center gap-2">🔥 今日热点搜索，查看热门内容</li>
             <li className="flex items-center gap-2">🔍 搜索企业评价，提前避坑</li>
+            <li className="flex items-center gap-2">📊 基于用户行为的个性化推荐</li>
           </ul>
         </div>
 
@@ -496,6 +513,13 @@ export function ProfilePage({ onPostClick, onLogout }: ProfilePageProps) {
         { icon: Bookmark, label: "我收藏的", count: userStats.saved, view: "saved" as ProfileView },
         { icon: HelpCircle, label: "我问过的", count: userStats.questions, view: "myposts" as ProfileView },
         { icon: MessageCircle, label: "我回答的", count: userStats.answers, view: "myanswers" as ProfileView },
+      ],
+    },
+    {
+      title: "社交",
+      items: [
+        { icon: MessageCircle, label: "我的消息", badge: messageUnreadCount, view: "conversations" as ProfileView },
+        { icon: Users, label: "我的好友", count: undefined, view: "friends" as ProfileView },
       ],
     },
     {

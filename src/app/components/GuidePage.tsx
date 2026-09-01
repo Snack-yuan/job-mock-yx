@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { CompanyCard } from './CompanyCard';
 import { useApp } from '../context/AppContext';
 import { useInfiniteScroll, InfiniteScrollLoader } from '../hooks/useInfiniteScroll';
+import { tracker } from '../services/tracking';
 
 export function GuidePage() {
   const { companies, companiesLoading, companiesHasMore, loadMoreCompanies, refreshCompanies } = useApp();
@@ -19,6 +20,11 @@ export function GuidePage() {
     loading: companiesLoading,
     onLoadMore: loadMoreCompanies,
   });
+
+  // Track page view
+  useEffect(() => {
+    tracker.trackPageView('guide');
+  }, []);
 
   return (
     <div className="flex flex-col h-full bg-gradient-to-b from-amber-50/30 to-orange-50/20">

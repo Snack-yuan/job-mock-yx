@@ -9,7 +9,9 @@ import { CreatePostSheet } from './components/CreatePostSheet';
 import { LoginPage } from './components/LoginPage';
 import { AppProvider, useApp } from './context/AppContext';
 import { ToastProvider } from './components/ToastProvider';
-import { getToken, getStoredUser, removeToken } from './services/api';
+import { getToken, getStoredUser, removeToken, setOnTokenExpired } from './services/api';
+import { tracker } from './services/tracking';
+import { toast } from 'sonner';
 
 function AppContent() {
   const { getPostById, refreshPosts, refreshCompanies } = useApp();
@@ -18,6 +20,18 @@ function AppContent() {
   const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
   const [isCreatePostOpen, setIsCreatePostOpen] = useState(false);
   const [createPostType, setCreatePostType] = useState<'rant' | 'guide' | 'question' | undefined>();
+
+  // 注册 token 过期处理
+  useEffect(() => {
+    setOnTokenExpired(() => {
+      removeToken();
+      setAuthenticated(false);
+      toast.error('登录已过期，请重新登录');
+    });
+    return () => {
+      setOnTokenExpired(null);
+    };
+  }, []);
 
   // 检查登录状态
   useEffect(() => {

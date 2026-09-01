@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { postsApi, commentsApi, companiesApi, reportsApi, authApi, getStoredUser, setStoredUser } from "../services/api";
+import { postsApi, commentsApi, companiesApi, reportsApi, authApi, getStoredUser, setStoredUser, messageApi } from "../services/api";
+import { wsManager } from "../services/websocket";
+import { tracker } from "../services/tracking";
 import type { Comment, Company, Notification, Post, PostType, Report, ReportReason } from "../types";
 import { sanitizeText, validateCommentInput, validatePostInput } from "../utils/validation";
 
@@ -52,6 +54,8 @@ interface AppContextValue {
   loadMorePosts: () => Promise<void>;
   refreshCompanies: (params?: { search?: string; riskLevel?: string }) => Promise<void>;
   loadMoreCompanies: () => Promise<void>;
+  messageUnreadCount: number;
+  refreshMessageUnreadCount: () => Promise<void>;
 }
 
 const PAGE_SIZE = 20;
@@ -165,6 +169,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const user = getStoredUser();
     return user ? user.anonymousPreference : true;
   });
+  const [messageUnreadCount, setMessageUnreadCount] = useState(0);
 
   const setAnonymousPreference = useCallback(async (value: boolean) => {
     try {
@@ -250,23 +255,41 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, [companiesPage]);
 
-  // ====== 初始加载 ======
+  // ====== 用户统计数据（从后端精确获取） ======
+  const [profileStats, setProfileStats] = useState<{ postsCount: number; commentsCount: number; savedPostsCount: number; rantsCount: number; guidesCount: number; questionsCount: number } | null>(null);
+
+  // ====== 初始加载（仅登录后执行） ======
   useEffect(() => {
+    const user = getStoredUser();
+    if (!user) {
+      setLoading(false);
+      return;
+    }
+
     async function init() {
       setLoading(true);
       await Promise.all([refreshPosts(), refreshCompanies()]);
       try {
-        const [likedPostResult, likedCommentResult, companyStateResult, myReportsResult] = await Promise.all([
+        const [likedPostResult, likedCommentResult, companyStateResult, myReportsResult, profileResult] = await Promise.all([
           postsApi.getLikedIds(),
           commentsApi.getLikedIds(),
           companiesApi.getUserStates(),
           reportsApi.listMy({ page: 1, pageSize: 50 }),
+          authApi.profile(),
         ]);
         setLikedPostIds(new Set(likedPostResult.ids));
         setLikedCommentIds(new Set(likedCommentResult.ids));
         setSavedCompanyIds(new Set(companyStateResult.savedIds));
         setUsefulCompanyIds(new Set(companyStateResult.usefulIds));
         setReports((myReportsResult.items || []).map(mapApiReportToReport));
+        setProfileStats({
+          postsCount: profileResult.postsCount || 0,
+          commentsCount: profileResult.commentsCount || 0,
+          savedPostsCount: profileResult.savedPostsCount || 0,
+          rantsCount: profileResult.rantsCount || 0,
+          guidesCount: profileResult.guidesCount || 0,
+          questionsCount: profileResult.questionsCount || 0,
+        });
       } catch (err) {
         console.error("加载用户状态失败:", err);
       }
@@ -275,6 +298,37 @@ export function AppProvider({ children }: { children: ReactNode }) {
     init();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // ====== WebSocket 连接管理 ======
+  useEffect(() => {
+    const user = getStoredUser();
+    if (user) {
+      wsManager.connect();
+      tracker.restoreOffline();
+    }
+    return () => {
+      wsManager.disconnect();
+    };
+  }, []);
+
+  // ====== 消息未读数 ======
+  const refreshMessageUnreadCount = useCallback(async () => {
+    try {
+      const data = await messageApi.getUnreadCount();
+      setMessageUnreadCount(data.count);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  // Listen for new messages to update unread count
+  useEffect(() => {
+    const handler = () => {
+      refreshMessageUnreadCount();
+    };
+    wsManager.on('NEW_MESSAGE', handler);
+    return () => wsManager.off('NEW_MESSAGE');
+  }, [refreshMessageUnreadCount]);
 
   const getPostById = useCallback((id: string) => posts.find((p) => p.id === id), [posts]);
 
@@ -504,6 +558,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const unreadNotifications = useMemo(() => notifications.filter((n) => !n.read).length, [notifications]);
 
   const getUserStats = useCallback(() => {
+    if (profileStats) {
+      return {
+        rants: profileStats.rantsCount,
+        guides: profileStats.guidesCount,
+        saved: profileStats.savedPostsCount,
+        questions: profileStats.questionsCount,
+        answers: profileStats.commentsCount,
+      };
+    }
     const user = getStoredUser();
     if (!user) return { rants: 0, guides: 0, saved: 0, questions: 0, answers: 0 };
     const userPosts = posts.filter((p) => p.authorId === user.id);
@@ -514,7 +577,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       questions: userPosts.filter((p) => p.type === "question").length,
       answers: Object.values(comments).flat().filter((c) => c.authorId === user.id).length,
     };
-  }, [posts, comments, savedCompanyIds]);
+  }, [profileStats, posts, comments, savedCompanyIds]);
 
   const getCommentsForPostSync = useCallback(
     (postId: string): Comment[] => {
@@ -579,6 +642,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       loadMorePosts,
       refreshCompanies,
       loadMoreCompanies,
+      messageUnreadCount,
+      refreshMessageUnreadCount,
     }),
     [
       posts, companies, comments, likedPostIds, likedCommentIds,
@@ -591,6 +656,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       toggleCompanyUseful, toggleCompanySaved, addReport,
       markNotificationRead, markAllNotificationsRead, getUserStats,
       refreshPosts, loadMorePosts, refreshCompanies, loadMoreCompanies,
+      messageUnreadCount, refreshMessageUnreadCount,
     ],
   );
 

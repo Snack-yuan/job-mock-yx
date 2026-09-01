@@ -4,6 +4,7 @@ import { PostCard } from './PostCard';
 import { hotTopics } from '../data/mockData';
 import { useApp } from '../context/AppContext';
 import { useInfiniteScroll, InfiniteScrollLoader } from '../hooks/useInfiniteScroll';
+import { tracker } from '../services/tracking';
 
 interface RantPageProps {
   onPostClick: (postId: string) => void;
@@ -40,6 +41,16 @@ export function RantPage({ onPostClick, onCreatePost }: RantPageProps) {
     onLoadMore: loadMorePosts,
   });
 
+  // Track page view
+  useEffect(() => {
+    tracker.trackPageView('rant');
+  }, []);
+
+  const handleTagClick = (tag: string) => {
+    setActiveTag(tag);
+    tracker.trackTagClick(tag);
+  };
+
   return (
     <div className="flex flex-col h-full bg-gradient-to-b from-red-50/30 to-pink-50/20">
       <div className="bg-gradient-to-br from-red-500 via-pink-500 to-rose-500 sticky top-0 z-10 shadow-lg">
@@ -62,7 +73,7 @@ export function RantPage({ onPostClick, onCreatePost }: RantPageProps) {
             {hotTopics.map((topic) => (
               <button
                 key={topic.tag}
-                onClick={() => setActiveTag(topic.tag)}
+                onClick={() => handleTagClick(topic.tag)}
                 className={`flex items-center gap-2 px-5 py-3 rounded-full border-2 transition-all whitespace-nowrap shadow-md active:scale-95 ${
                   activeTag === topic.tag
                     ? 'bg-white text-red-600 border-white scale-105'

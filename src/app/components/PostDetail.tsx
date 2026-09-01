@@ -1,11 +1,14 @@
 import { useState, useEffect } from 'react';
-import { ArrowLeft, ThumbsUp, MessageCircle, Share2, Flag, X } from 'lucide-react';
+import { ArrowLeft, ThumbsUp, MessageCircle, Share2, Flag, X, UserPlus } from 'lucide-react';
 import { quickReplies } from '../data/mockData';
 import { useApp } from '../context/AppContext';
+import { friendApi, messageApi } from '../services/api';
 import { getStoredUser } from '../services/api';
+import { tracker } from '../services/tracking';
 import { useInfiniteScroll, InfiniteScrollLoader } from '../hooks/useInfiniteScroll';
 import { REPORT_REASONS } from '../types';
 import type { Post, ReportReason } from '../types';
+import { toast } from 'sonner';
 
 interface PostDetailProps {
   post: Post;
@@ -51,9 +54,35 @@ export function PostDetail({ post, onBack }: PostDetailProps) {
   const [reportReason, setReportReason] = useState<ReportReason>('spam');
   const [reportDetail, setReportDetail] = useState('');
 
+  // Track page view
+  useEffect(() => {
+    tracker.trackPageView('post_detail');
+    tracker.trackPostClick(post.id, post.type, 'detail');
+  }, [post.id, post.type]);
+
   const handleQuickReply = (reply: string) => {
     setComment(reply);
     setSubmitError('');
+  };
+
+  const handleStartChat = async (authorId: string, authorName: string) => {
+    try {
+      const conv = await messageApi.createConversation(authorId);
+      toast.success(`已创建与 ${authorName} 的会话`);
+      // 这里可以打开聊天窗口，但是在当前布局下需要父组件处理
+      // 暂时只创建会话
+    } catch (e: any) {
+      toast.error(e.message || '创建会话失败');
+    }
+  };
+
+  const handleAddFriend = async (authorId: string, authorName: string) => {
+    try {
+      await friendApi.sendFriendRequest(authorId);
+      toast.success(`已向 ${authorName} 发送好友请求`);
+    } catch (e: any) {
+      toast.error(e.message || '发送好友请求失败');
+    }
   };
 
   const handleSubmitComment = async () => {
@@ -173,7 +202,10 @@ export function PostDetail({ post, onBack }: PostDetailProps) {
 
           <div className="flex items-center gap-3">
             <button
-              onClick={() => togglePostLike(post.id)}
+              onClick={() => {
+                togglePostLike(post.id);
+                tracker.trackAction('like', 'post', post.id);
+              }}
               className={`flex items-center gap-2 px-5 py-3 rounded-full border-2 transition-all ${
                 liked
                   ? 'border-red-500 bg-gradient-to-r from-red-50 to-pink-50 text-red-600 scale-105'
@@ -241,17 +273,51 @@ export function PostDetail({ post, onBack }: PostDetailProps) {
                     className="px-5 py-4 border-b border-gray-50 hover:bg-gray-50/50 transition-colors"
                   >
                     <div className="flex items-start gap-3">
-                      <div className="w-10 h-10 bg-gradient-to-br from-blue-400 to-purple-400 rounded-full flex items-center justify-center text-white flex-shrink-0">
-                        👤
+                      <div className="relative group">
+                        <div className="w-10 h-10 bg-gradient-to-br from-blue-400 to-purple-400 rounded-full flex items-center justify-center text-white flex-shrink-0 cursor-pointer"
+                          onClick={() => {
+                            if (currentUser && item.authorId !== currentUser.id) {
+                              handleStartChat(item.authorId, item.author);
+                            }
+                          }}
+                        >
+                          👤
+                        </div>
+                        {currentUser && item.authorId !== currentUser.id && (
+                          <div className="absolute -bottom-1 -right-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleAddFriend(item.authorId, item.author);
+                              }}
+                              className="w-4 h-4 bg-blue-500 rounded-full flex items-center justify-center text-white"
+                              title="添加好友"
+                            >
+                              <UserPlus size={10} />
+                            </button>
+                          </div>
+                        )}
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 mb-1.5">
                           <span className="text-sm text-gray-900">{item.author}{currentUser && item.authorId === currentUser.id ? ' ·我' : ''}</span>
                           <span className="text-xs text-gray-400">{item.timestamp}</span>
+                          {currentUser && item.authorId !== currentUser.id && (
+                            <button
+                              onClick={() => handleStartChat(item.authorId, item.author)}
+                              className="text-xs text-blue-500 hover:text-blue-600 ml-auto"
+                              title="私信"
+                            >
+                              私信
+                            </button>
+                          )}
                         </div>
                         <p className="text-sm text-gray-700 mb-3 leading-relaxed">{item.content}</p>
                         <button
-                          onClick={() => toggleCommentLike(item.id)}
+                          onClick={() => {
+                            toggleCommentLike(item.id);
+                            tracker.trackAction('like', 'comment', item.id);
+                          }}
                           className={`flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg transition-all ${
                             commentLiked
                               ? 'text-red-600 bg-red-50'

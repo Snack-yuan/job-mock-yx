@@ -1,10 +1,12 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { Search, PenSquare, RefreshCw } from 'lucide-react';
+import { PenSquare, RefreshCw } from 'lucide-react';
 import { PostCard } from './PostCard';
+import { HotSearchDropdown } from './HotSearchDropdown';
 import { emotionTags } from '../data/mockData';
 import type { EmotionTag } from '../types';
 import { useApp } from '../context/AppContext';
 import { useInfiniteScroll, InfiniteScrollLoader } from '../hooks/useInfiniteScroll';
+import { tracker } from '../services/tracking';
 
 interface HomePageProps {
   onPostClick: (postId: string) => void;
@@ -51,7 +53,13 @@ export function HomePage({ onPostClick, onCreatePost }: HomePageProps) {
 
   const handleTagClick = (emotion: EmotionTag) => {
     setActiveTag((prev) => (prev === emotion.tag ? null : emotion.tag));
+    tracker.trackTagClick(emotion.tag);
   };
+
+  // Track page view
+  useEffect(() => {
+    tracker.trackPageView('home');
+  }, []);
 
   const { containerRef, sentinelRef } = useInfiniteScroll({
     hasMore: postsHasMore,
@@ -77,16 +85,13 @@ export function HomePage({ onPostClick, onCreatePost }: HomePageProps) {
         </div>
 
         <div className="px-5 pb-5">
-          <div className="relative">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="搜索企业 / 话题 / 你关心的问题"
-              className="w-full pl-12 pr-4 py-3.5 bg-white/95 backdrop-blur rounded-2xl border-0 focus:outline-none focus:ring-2 focus:ring-white/50 shadow-lg placeholder:text-gray-400"
-            />
-          </div>
+          <HotSearchDropdown
+            onPostClick={onPostClick}
+            onSearch={(keyword) => {
+              setSearchQuery(keyword);
+              tracker.trackSearch(keyword);
+            }}
+          />
         </div>
 
         <div className="px-5 pb-5 overflow-x-auto">

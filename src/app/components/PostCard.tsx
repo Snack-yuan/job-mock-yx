@@ -1,6 +1,7 @@
 import { ThumbsUp, MessageCircle, Users } from 'lucide-react';
 import type { Post } from '../types';
 import { getStoredUser } from '../services/api';
+import { tracker } from '../services/tracking';
 
 interface PostCardProps {
   post: Post;
@@ -34,7 +35,10 @@ export function PostCard({ post, onClick }: PostCardProps) {
 
   return (
     <div
-      onClick={onClick}
+      onClick={() => {
+        onClick();
+        tracker.trackPostClick(post.id, post.type, 'card');
+      }}
       className="bg-white p-5 border-b border-gray-100 hover:bg-gradient-to-br hover:from-gray-50 hover:to-blue-50/30 active:from-gray-100 active:to-blue-100/50 transition-all duration-200 cursor-pointer group"
     >
       {/* 标签 */}
