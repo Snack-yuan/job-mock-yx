@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react';
-import { authApi, setToken, setStoredUser, getStoredUser } from '../services/api';
+import { authApi, setToken, setRefreshToken, setStoredUser, setKeepLogin, getKeepLogin } from '../services/api';
 
 interface LoginPageProps {
   onLoginSuccess: () => void;
@@ -13,6 +13,7 @@ export function LoginPage({ onLoginSuccess }: LoginPageProps) {
   const [nickname, setNickname] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [keepLogin, setKeepLoginState] = useState(getKeepLogin());
 
   const handleSubmit = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
@@ -39,11 +40,15 @@ export function LoginPage({ onLoginSuccess }: LoginPageProps) {
       if (mode === 'login') {
         const result = await authApi.login(username, password);
         setToken(result.token);
+        setRefreshToken(result.refreshToken);
         setStoredUser(result.user);
+        setKeepLogin(keepLogin);
       } else {
         const result = await authApi.register(username, email, password, nickname || undefined);
         setToken(result.token);
+        setRefreshToken(result.refreshToken);
         setStoredUser(result.user);
+        setKeepLogin(keepLogin);
       }
       onLoginSuccess();
     } catch (err: any) {
@@ -51,7 +56,7 @@ export function LoginPage({ onLoginSuccess }: LoginPageProps) {
     } finally {
       setLoading(false);
     }
-  }, [mode, username, password, email, nickname, onLoginSuccess]);
+  }, [mode, username, password, email, nickname, keepLogin, onLoginSuccess]);
 
   const switchMode = () => {
     setMode(mode === 'login' ? 'register' : 'login');
@@ -149,6 +154,30 @@ export function LoginPage({ onLoginSuccess }: LoginPageProps) {
                 className="w-full px-4 py-3.5 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all text-sm"
               />
             </div>
+
+            {/* 保持登录状态 */}
+            {mode === 'login' && (
+              <label className="flex items-center gap-2 cursor-pointer select-none">
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={keepLogin}
+                  onClick={() => setKeepLoginState(!keepLogin)}
+                  className={`w-5 h-5 rounded-md border-2 flex items-center justify-center transition-all flex-shrink-0 ${
+                    keepLogin
+                      ? 'bg-purple-500 border-purple-500 text-white'
+                      : 'border-gray-300 hover:border-purple-300'
+                  }`}
+                >
+                  {keepLogin && (
+                    <svg className="w-3 h-3" viewBox="0 0 12 12" fill="none">
+                      <path d="M2 6l3 3 5-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  )}
+                </button>
+                <span className="text-sm text-gray-600">保持登录状态（7天内免登录）</span>
+              </label>
+            )}
 
             <button
               type="submit"

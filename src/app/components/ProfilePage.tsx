@@ -1,11 +1,28 @@
 import { useState } from "react";
-import { FileText, Bookmark, HelpCircle, MessageCircle, Bell, Settings, Shield, Flag, Info, ChevronRight, ArrowLeft, ThumbsUp, LogOut } from "lucide-react";
+import {
+  FileText,
+  Bookmark,
+  HelpCircle,
+  MessageCircle,
+  Bell,
+  Settings,
+  Shield,
+  Flag,
+  Info,
+  ChevronRight,
+  ArrowLeft,
+  ThumbsUp,
+  LogOut,
+  Heart,
+  Trash2,
+} from "lucide-react";
 import { useApp } from "../context/AppContext";
-import { getStoredUser } from "../services/api";
+import { getStoredUser, clearLocalCache } from "../services/api";
 import { CompanyCard } from "./CompanyCard";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { FeedbackDialog } from "./FeedbackDialog";
 
-type ProfileView = "main" | "myposts" | "saved" | "myanswers" | "notifications" | "anonymity" | "privacy" | "reports" | "about";
+type ProfileView = "main" | "myposts" | "saved" | "myanswers" | "notifications" | "anonymity" | "privacy" | "reports" | "about" | "feedback";
 
 interface ProfilePageProps {
   onPostClick?: (postId: string) => void;
@@ -30,6 +47,8 @@ export function ProfilePage({ onPostClick, onLogout }: ProfilePageProps) {
   const [isAnonymousGlobal, setIsAnonymousGlobal] = useState(true);
   const [showCommentDetail, setShowCommentDetail] = useState<string | null>(null);
   const [showLogoutDialog, setShowLogoutDialog] = useState(false);
+  const [showFeedbackDialog, setShowFeedbackDialog] = useState(false);
+  const [showClearCacheDialog, setShowClearCacheDialog] = useState(false);
 
   const handleBack = () => setView("main");
 
@@ -51,6 +70,8 @@ export function ProfilePage({ onPostClick, onLogout }: ProfilePageProps) {
         return renderReports();
       case "about":
         return renderAbout();
+      case "feedback":
+        return null; // 由弹窗处理
       default:
         return null;
     }
@@ -336,17 +357,15 @@ export function ProfilePage({ onPostClick, onLogout }: ProfilePageProps) {
         </div>
 
         <div className="bg-white rounded-2xl p-5 border border-gray-100">
-          <h4 className="font-medium text-gray-900 mb-3 flex items-center gap-2">🗑️ 数据管理</h4>
-          <p className="text-sm text-gray-600 mb-4">你可以随时清除本地存储的所有数据，包括发布的帖子、评论和收藏。</p>
+          <h4 className="font-medium text-gray-900 mb-3 flex items-center gap-2">
+            <Trash2 className="w-4 h-4 text-red-500" />
+            清空数据缓存
+          </h4>
+          <p className="text-sm text-gray-600 mb-4">清空你在本设备上发布和保存的所有本地缓存数据，方便你重新开始。后端数据库仍会保留你的历史记录，以便追溯。</p>
           <button
-            onClick={() => {
-              if (window.confirm("确定要清除所有本地数据吗？此操作不可恢复。")) {
-                localStorage.removeItem("job-mock-yx-state-v1");
-                window.location.reload();
-              }
-            }}
+            onClick={() => setShowClearCacheDialog(true)}
             className="w-full py-3 bg-red-50 hover:bg-red-100 active:scale-[0.98] text-red-600 rounded-xl border border-red-200 transition-all text-sm font-medium">
-            清除所有本地数据
+            清空数据缓存
           </button>
         </div>
 
@@ -356,7 +375,7 @@ export function ProfilePage({ onPostClick, onLogout }: ProfilePageProps) {
             隐私说明
           </h4>
           <p className="text-sm text-gray-600 leading-relaxed">
-            当前版本为原型阶段，所有数据存储在本地浏览器中。后续接入后端后，将提供完整的隐私政策说明，包括数据收集范围、使用方式和用户权利。
+            你的所有数据均存储在后端服务器中，本地仅缓存展示数据。清空缓存不会影响后端数据库的历史记录，管理员可随时追溯。
           </p>
         </div>
       </div>
@@ -487,7 +506,8 @@ export function ProfilePage({ onPostClick, onLogout }: ProfilePageProps) {
       items: [
         { icon: Settings, label: "匿名设置", view: "anonymity" as ProfileView },
         { icon: Shield, label: "隐私与安全", view: "privacy" as ProfileView },
-        { icon: Flag, label: "举报与反馈", view: "reports" as ProfileView },
+        { icon: Heart, label: "意见反馈", view: "feedback" as ProfileView },
+        { icon: Flag, label: "举报记录", view: "reports" as ProfileView },
         { icon: Info, label: "关于我们", view: "about" as ProfileView },
       ],
     },
@@ -553,7 +573,13 @@ export function ProfilePage({ onPostClick, onLogout }: ProfilePageProps) {
                 return (
                   <button
                     key={item.label}
-                    onClick={() => setView(item.view)}
+                    onClick={() => {
+                      if (item.view === "feedback") {
+                        setShowFeedbackDialog(true);
+                      } else {
+                        setView(item.view);
+                      }
+                    }}
                     className="w-full flex items-center justify-between px-5 py-4 border-b border-gray-50 last:border-b-0 hover:bg-gradient-to-r hover:from-blue-50/50 hover:to-purple-50/50 active:from-blue-100/50 active:to-purple-100/50 transition-all group">
                     <div className="flex items-center gap-3">
                       <div className="w-9 h-9 bg-gradient-to-br from-blue-500 to-purple-500 rounded-xl flex items-center justify-center group-hover:scale-110 transition-transform">
@@ -601,6 +627,26 @@ export function ProfilePage({ onPostClick, onLogout }: ProfilePageProps) {
             onLogout?.();
             setShowLogoutDialog(false);
           }}
+        />
+
+        <ConfirmDialog
+          open={showClearCacheDialog}
+          onOpenChange={setShowClearCacheDialog}
+          title="清空数据缓存"
+          description="确定要清空本设备上的所有缓存数据吗？清空后你的帖子、评论和收藏将不会在本地显示，但后端数据库仍会保留历史记录，管理员可随时追溯。"
+          confirmText="清空缓存"
+          cancelText="取消"
+          variant="danger"
+          onConfirm={() => {
+            clearLocalCache();
+            setShowClearCacheDialog(false);
+            window.location.reload();
+          }}
+        />
+
+        <FeedbackDialog
+          isOpen={showFeedbackDialog}
+          onClose={() => setShowFeedbackDialog(false)}
         />
       </div>
     </div>

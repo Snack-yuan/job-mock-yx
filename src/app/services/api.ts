@@ -1,5 +1,7 @@
 const TOKEN_KEY = 'jr-auth-token';
+const REFRESH_TOKEN_KEY = 'jr-auth-refresh-token';
 const USER_KEY = 'jr-auth-user';
+const KEEP_LOGIN_KEY = 'jr-keep-login';
 
 // ====== Token 管理 ======
 export function getToken(): string | null {
@@ -10,9 +12,19 @@ export function setToken(token: string): void {
   localStorage.setItem(TOKEN_KEY, token);
 }
 
+export function getRefreshToken(): string | null {
+  return localStorage.getItem(REFRESH_TOKEN_KEY);
+}
+
+export function setRefreshToken(token: string): void {
+  localStorage.setItem(REFRESH_TOKEN_KEY, token);
+}
+
 export function removeToken(): void {
   localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(REFRESH_TOKEN_KEY);
   localStorage.removeItem(USER_KEY);
+  localStorage.removeItem(KEEP_LOGIN_KEY);
 }
 
 export function getStoredUser(): { id: string; username: string; nickname: string; avatar: string; isAdmin: boolean } | null {
@@ -26,6 +38,73 @@ export function getStoredUser(): { id: string; username: string; nickname: strin
 
 export function setStoredUser(user: { id: string; username: string; nickname: string; avatar: string; isAdmin: boolean }): void {
   localStorage.setItem(USER_KEY, JSON.stringify(user));
+}
+
+// 保持登录状态
+export function getKeepLogin(): boolean {
+  return localStorage.getItem(KEEP_LOGIN_KEY) === 'true';
+}
+
+export function setKeepLogin(keep: boolean): void {
+  if (keep) {
+    localStorage.setItem(KEEP_LOGIN_KEY, 'true');
+  } else {
+    localStorage.removeItem(KEEP_LOGIN_KEY);
+  }
+}
+
+// 清理前端缓存数据（保留后端数据）
+export function clearLocalCache(): void {
+  const token = localStorage.getItem(TOKEN_KEY);
+  const refreshToken = localStorage.getItem(REFRESH_TOKEN_KEY);
+  const user = localStorage.getItem(USER_KEY);
+  const keepLogin = localStorage.getItem(KEEP_LOGIN_KEY);
+
+  localStorage.clear();
+
+  // 保留登录凭证
+  if (token) localStorage.setItem(TOKEN_KEY, token);
+  if (refreshToken) localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
+  if (user) localStorage.setItem(USER_KEY, user);
+  if (keepLogin) localStorage.setItem(KEEP_LOGIN_KEY, keepLogin);
+}
+
+// ====== Token 刷新机制 ======
+let isRefreshing = false;
+let refreshSubscribers: Array<(token: string) => void> = [];
+
+function onRefreshed(token: string) {
+  refreshSubscribers.forEach((cb) => cb(token));
+  refreshSubscribers = [];
+}
+
+function addRefreshSubscriber(cb: (token: string) => void) {
+  refreshSubscribers.push(cb);
+}
+
+async function refreshAccessToken(): Promise<string | null> {
+  const refreshToken = getRefreshToken();
+  if (!refreshToken) return null;
+
+  try {
+    const response = await fetch('/api/auth/refresh', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshToken }),
+    });
+    const result = await response.json();
+    if (response.ok && result.success && result.data) {
+      setToken(result.data.token);
+      setRefreshToken(result.data.refreshToken);
+      if (result.data.user) {
+        setStoredUser(result.data.user);
+      }
+      return result.data.token;
+    }
+    return null;
+  } catch {
+    return null;
+  }
 }
 
 // ====== API 请求封装 ======
@@ -48,9 +127,21 @@ class ApiError extends Error {
   }
 }
 
+/** 格式化错误消息：优先使用 details 中的字段级错误信息 */
+function formatErrorMessage(error: { code: string; message: string; details?: Record<string, string[]> } | undefined, fallback: string): string {
+  if (error?.details) {
+    const detailValues = Object.values(error.details).flat().filter(Boolean);
+    if (detailValues.length > 0) {
+      return detailValues.join('；');
+    }
+  }
+  return error?.message || fallback;
+}
+
 async function request<T>(
   endpoint: string,
   options: RequestInit = {},
+  _retried = false,
 ): Promise<T> {
   const token = getToken();
   const headers: Record<string, string> = {
@@ -67,10 +158,51 @@ async function request<T>(
     headers,
   });
 
+  // 401 且未重试过 → 尝试刷新 Token
+  if (response.status === 401 && !_retried) {
+    if (!isRefreshing) {
+      isRefreshing = true;
+      const newToken = await refreshAccessToken();
+      isRefreshing = false;
+
+      if (newToken) {
+        // 刷新成功，重试原始请求
+        onRefreshed(newToken);
+        return request<T>(endpoint, options, true);
+      } else {
+        // 刷新失败，清除登录状态
+        removeToken();
+        refreshSubscribers = [];
+        // 跳转到登录页
+        window.location.reload();
+        throw new ApiError('登录已过期，请重新登录', 'TOKEN_EXPIRED');
+      }
+    } else {
+      // 正在刷新中，等待刷新完成
+      return new Promise<T>((resolve, reject) => {
+        addRefreshSubscriber((newToken: string) => {
+          headers['Authorization'] = `Bearer ${newToken}`;
+          fetch(endpoint, { ...options, headers })
+            .then((res) => res.json())
+            .then((result: ApiResponse<T>) => {
+              if (!result.success) {
+                reject(new ApiError(formatErrorMessage(result.error, '请求失败'), result.error?.code || 'API_ERROR'));
+                return;
+              }
+              if (result.data !== undefined) resolve(result.data as T);
+              else if (result.items !== undefined) resolve(result as unknown as T);
+              else resolve(result as unknown as T);
+            })
+            .catch(reject);
+        });
+      });
+    }
+  }
+
   const result: ApiResponse<T> = await response.json();
 
   if (!response.ok || !result.success) {
-    const errMsg = result.error?.message || `请求失败 (${response.status})`;
+    const errMsg = formatErrorMessage(result.error, `请求失败 (${response.status})`);
     const errCode = result.error?.code || 'API_ERROR';
     throw new ApiError(errMsg, errCode, result.error?.details);
   }
@@ -101,6 +233,12 @@ export const authApi = {
   profile: () =>
     request<{ id: string; username: string; nickname: string; avatar: string; bio: string; isAdmin: boolean; createdAt: string; postsCount: number; commentsCount: number; likesReceived: number; savedPostsCount: number }>(
       '/api/auth/profile',
+    ),
+
+  refresh: (refreshToken: string) =>
+    request<{ user: { id: string; username: string; nickname: string; avatar: string; isAdmin: boolean }; token: string; refreshToken: string }>(
+      '/api/auth/refresh',
+      { method: 'POST', body: JSON.stringify({ refreshToken }) },
     ),
 };
 
@@ -180,6 +318,12 @@ export const reportsApi = {
     const qs = query.toString();
     return request<{ items: any[]; pagination: any }>(`/api/reports/my${qs ? `?${qs}` : ''}`);
   },
+};
+
+// ====== Feedback API ======
+export const feedbackApi = {
+  create: (data: { type: string; content: string; contact?: string }) =>
+    request<any>('/api/feedback', { method: 'POST', body: JSON.stringify(data) }),
 };
 
 export { ApiError };

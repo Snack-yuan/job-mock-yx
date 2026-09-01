@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
-import { X } from 'lucide-react';
-import { useApp } from '../context/AppContext';
-import { LIMITS } from '../utils/validation';
-import type { PostType } from '../types';
+import { useEffect, useState } from "react";
+import { X } from "lucide-react";
+import { useApp } from "../context/AppContext";
+import { LIMITS } from "../utils/validation";
+import type { PostType } from "../types";
 
 interface CreatePostSheetProps {
   isOpen: boolean;
@@ -12,13 +12,13 @@ interface CreatePostSheetProps {
 
 export function CreatePostSheet({ isOpen, defaultType, onClose }: CreatePostSheetProps) {
   const { addPost } = useApp();
-  const [postType, setPostType] = useState<PostType>('rant');
-  const [title, setTitle] = useState('');
-  const [content, setContent] = useState('');
-  const [company, setCompany] = useState('');
+  const [postType, setPostType] = useState<PostType>("rant");
+  const [title, setTitle] = useState("");
+  const [content, setContent] = useState("");
+  const [company, setCompany] = useState("");
   const [isAnonymous, setIsAnonymous] = useState(true);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
-  const [submitError, setSubmitError] = useState('');
+  const [submitError, setSubmitError] = useState("");
 
   useEffect(() => {
     if (isOpen && defaultType) {
@@ -27,28 +27,20 @@ export function CreatePostSheet({ isOpen, defaultType, onClose }: CreatePostShee
   }, [isOpen, defaultType]);
 
   const postTypes = [
-    { value: 'rant' as const, label: '吐槽一下', emoji: '😤', color: 'from-red-500 to-pink-500' },
-    { value: 'guide' as const, label: '写个避坑', emoji: '🛡️', color: 'from-amber-500 to-orange-500' },
-    { value: 'question' as const, label: '提个问题', emoji: '❓', color: 'from-blue-500 to-cyan-500' },
+    { value: "rant" as const, label: "吐槽一下", emoji: "😤", color: "from-red-500 to-pink-500" },
+    { value: "guide" as const, label: "写个避坑", emoji: "🛡️", color: "from-amber-500 to-orange-500" },
+    { value: "question" as const, label: "提个问题", emoji: "❓", color: "from-blue-500 to-cyan-500" },
   ];
 
-  const availableTags = [
-    '被HR气到了',
-    '面试很离谱',
-    '已读不回',
-    '薪资不符',
-    '已经麻了',
-    '工作环境',
-    '加班文化',
-  ];
+  const availableTags = ["被HR气到了", "面试很离谱", "已读不回", "薪资不符", "已经麻了", "工作环境", "加班文化"];
 
   const resetForm = () => {
-    setPostType(defaultType ?? 'rant');
-    setTitle('');
-    setContent('');
-    setCompany('');
+    setPostType(defaultType ?? "rant");
+    setTitle("");
+    setContent("");
+    setCompany("");
     setSelectedTags([]);
-    setSubmitError('');
+    setSubmitError("");
     setIsAnonymous(true);
   };
 
@@ -59,31 +51,30 @@ export function CreatePostSheet({ isOpen, defaultType, onClose }: CreatePostShee
       content,
       isAnonymous,
       tags: selectedTags,
-      company: postType === 'guide' ? company : undefined,
+      company: postType === "guide" ? company : undefined,
     });
 
     if (result.success) {
       resetForm();
       onClose();
     } else {
-      setSubmitError(result.error ?? '发布失败');
+      setSubmitError(result.error ?? "发布失败");
     }
   };
 
   const toggleTag = (tag: string) => {
-    setSelectedTags((prev) =>
-      prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag].slice(0, 5),
-    );
+    setSelectedTags((prev) => (prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag].slice(0, 5)));
   };
 
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm" onClick={onClose}>
+    <div
+      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm"
+      onClick={onClose}>
       <div
         className="absolute bottom-0 left-0 right-0 bg-white rounded-t-3xl max-h-[90vh] flex flex-col animate-slide-up shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
+        onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between p-5 border-b border-gray-100">
           <div>
             <h2>发布内容</h2>
@@ -92,8 +83,7 @@ export function CreatePostSheet({ isOpen, defaultType, onClose }: CreatePostShee
           <button
             aria-label="关闭"
             onClick={onClose}
-            className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-gray-100 active:bg-gray-200 transition-colors"
-          >
+            className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-gray-100 active:bg-gray-200 transition-colors">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -109,9 +99,8 @@ export function CreatePostSheet({ isOpen, defaultType, onClose }: CreatePostShee
                   className={`flex flex-col items-center gap-2.5 p-4 rounded-2xl border-2 transition-all ${
                     postType === type.value
                       ? `border-transparent bg-gradient-to-br ${type.color} text-white shadow-lg scale-105`
-                      : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50'
-                  }`}
-                >
+                      : "border-gray-200 hover:border-gray-300 hover:bg-gray-50"
+                  }`}>
                   <span className="text-2xl">{type.emoji}</span>
                   <span className="text-sm">{type.label}</span>
                 </button>
@@ -121,7 +110,10 @@ export function CreatePostSheet({ isOpen, defaultType, onClose }: CreatePostShee
 
           <div className="mb-5">
             <label className="block mb-2 text-sm text-gray-700">
-              标题 <span className="text-gray-400">({title.length}/{LIMITS.titleMax})</span>
+              标题{" "}
+              <span className="text-gray-400">
+                ({title.length}/{LIMITS.titleMax})
+              </span>
             </label>
             <input
               type="text"
@@ -135,7 +127,10 @@ export function CreatePostSheet({ isOpen, defaultType, onClose }: CreatePostShee
 
           <div className="mb-5">
             <label className="block mb-2 text-sm text-gray-700">
-              内容 <span className="text-gray-400">({content.length}/{LIMITS.contentMax})</span>
+              内容{" "}
+              <span className="text-gray-400">
+                ({content.length}/{LIMITS.contentMax})
+              </span>
             </label>
             <textarea
               value={content}
@@ -147,7 +142,7 @@ export function CreatePostSheet({ isOpen, defaultType, onClose }: CreatePostShee
             />
           </div>
 
-          {postType === 'guide' && (
+          {postType === "guide" && (
             <div className="mb-5">
               <label className="block mb-2 text-sm text-gray-700">企业名称（可选）</label>
               <input
@@ -163,9 +158,9 @@ export function CreatePostSheet({ isOpen, defaultType, onClose }: CreatePostShee
 
           <div className="mb-5">
             <label className="block mb-2 text-sm text-gray-700">
-              {postType === 'rant' && '选几个相关话题，方便更多人看到'}
-              {postType === 'guide' && '选择相关标签，帮助更多人避雷'}
-              {postType === 'question' && '选好分类，更容易被回答'}
+              {postType === "rant" && "选几个相关话题，方便更多人看到"}
+              {postType === "guide" && "选择相关标签，帮助更多人避雷"}
+              {postType === "question" && "选好分类，更容易被回答"}
             </label>
             <div className="flex flex-wrap gap-2">
               {availableTags.map((tag) => (
@@ -174,10 +169,9 @@ export function CreatePostSheet({ isOpen, defaultType, onClose }: CreatePostShee
                   onClick={() => toggleTag(tag)}
                   className={`px-4 py-2 rounded-full text-sm transition-all ${
                     selectedTags.includes(tag)
-                      ? 'bg-gradient-to-r from-blue-500 to-purple-500 text-white shadow-md scale-105'
-                      : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                  }`}
-                >
+                      ? "bg-gradient-to-r from-blue-500 to-purple-500 text-white shadow-md scale-105"
+                      : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                  }`}>
                   #{tag}
                 </button>
               ))}
@@ -195,13 +189,10 @@ export function CreatePostSheet({ isOpen, defaultType, onClose }: CreatePostShee
                 role="switch"
                 aria-checked={isAnonymous}
                 onClick={() => setIsAnonymous(!isAnonymous)}
-                className={`relative w-14 h-7 rounded-full transition-colors ${
-                  isAnonymous ? 'bg-gradient-to-r from-blue-500 to-purple-500' : 'bg-gray-300'
-                }`}
-              >
+                className={`relative w-14 h-7 rounded-full transition-colors ${isAnonymous ? "bg-gradient-to-r from-blue-500 to-purple-500" : "bg-gray-300"}`}>
                 <span
                   className={`absolute top-1 w-5 h-5 bg-white rounded-full shadow-md transition-transform ${
-                    isAnonymous ? 'translate-x-8' : 'translate-x-1'
+                    isAnonymous ? "translate-x-1" : "translate-x-[-24px]"
                   }`}
                 />
               </button>
@@ -225,11 +216,10 @@ export function CreatePostSheet({ isOpen, defaultType, onClose }: CreatePostShee
             disabled={!title.trim() || !content.trim()}
             className={`w-full py-4 rounded-xl transition-all ${
               title.trim() && content.trim()
-                ? 'bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 active:scale-[0.98] text-white shadow-lg'
-                : 'bg-gray-200 text-gray-400 cursor-not-allowed'
-            }`}
-          >
-            {title.trim() && content.trim() ? '发出去了 🚀' : '写点内容再发吧'}
+                ? "bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 active:scale-[0.98] text-white shadow-lg"
+                : "bg-gray-200 text-gray-400 cursor-not-allowed"
+            }`}>
+            {title.trim() && content.trim() ? "发出去了 🚀" : "写点内容再发吧"}
           </button>
         </div>
       </div>
